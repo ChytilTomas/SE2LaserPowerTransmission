@@ -3,6 +3,8 @@ using Keen.Game2.Simulation.Utils;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks.ResourceDistribution.Resources;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids;
+using Keen.Game2.Simulation.WorldObjects.CubeGrids.Physicss;
+using Keen.Game2.Simulation.WorldObjects.CubeGrids.ResourceDistribution.Conveyors;
 using Keen.Game2.Simulation.WorldObjects.Items;
 using Keen.Game2.Simulation.WorldObjects.Items.ResourceContainers;
 using Keen.VRage.Core.Game.Components;
@@ -30,6 +32,7 @@ internal sealed class BatteryTransfer(Limits limits, FieldInfo? itemsConfigurati
     internal const decimal FixtureInputMW = 5m;
     private const long RatioScale = 1_000_000;
     private readonly Allocation _allocation = new(limits);
+    private readonly HashSet<ConveyorSystemComponent> _connectedSystems = new();
     private Session? _session;
     private Entity? _source;
     private Entity? _destination;
@@ -98,7 +101,7 @@ internal sealed class BatteryTransfer(Limits limits, FieldInfo? itemsConfigurati
         if (sourceGrid is null || destinationGrid is null || ReferenceEquals(sourceGrid, destinationGrid) ||
             !IsStationaryBatteryGrid(sourceGrid) || !IsStationaryBatteryGrid(destinationGrid))
         {
-            Suspend("requires two separate stationary one-block grids");
+            Suspend("requires two distinct stationary grids");
             return;
         }
         bool sourceValid = TryReadBattery(source, ContainerMode.Discharge, out var from, out var sourceFailure);
@@ -116,11 +119,17 @@ internal sealed class BatteryTransfer(Limits limits, FieldInfo? itemsConfigurati
             return;
         }
 
+        if (!AreElectricallySeparate(sourceGrid, destinationGrid, from.Container.ResourceType))
+        {
+            Suspend("requires separate native electrical networks");
+            return;
+        }
+
         var start = sourceGrid.GetWorldTransform(source.GetFirstOccupiedCell()).Position;
         var end = destinationGrid.GetWorldTransform(destination.GetFirstOccupiedCell()).Position;
         var metres = (end - start).Length();
         if (!double.IsFinite(metres) || metres < 3 || metres > 100 ||
-            !IsClear(server, sourceGrid, destinationGrid, start, end))
+            !IsClear(server, source, destination, sourceGrid, destinationGrid, start, end))
         {
             Suspend("requires a clear path between 3 and 100 metres");
             return;
@@ -373,28 +382,55 @@ internal sealed class BatteryTransfer(Limits limits, FieldInfo? itemsConfigurati
         kJ <= 0 ? 0 : (long)decimal.Floor(kJ * RatioScale / capacityKJ);
 
     private static bool IsStationaryBatteryGrid(CubeGridComponent grid) =>
-        grid.CubeBlockStorage.CubeBlockCount == 1 && grid.Data.TryGet(out RigidBodyData motion) &&
+        grid.Data.TryGet(out RigidBodyData motion) &&
         motion.LinearVelocity.LengthSquared() <= 0.0001f && motion.AngularVelocity.LengthSquared() <= 0.0001f;
 
-    private static bool IsClear(Session server, CubeGridComponent sourceGrid, CubeGridComponent destinationGrid,
-        Vector3D start, Vector3D end)
+    private bool AreElectricallySeparate(CubeGridComponent sourceGrid, CubeGridComponent destinationGrid,
+        ResourceTypeDefinition electricity)
+    {
+        var sourceSystem = sourceGrid.Entity.TryGet<ConveyorSystemComponent>();
+        var destinationSystem = destinationGrid.Entity.TryGet<ConveyorSystemComponent>();
+        if (sourceSystem is null || destinationSystem is null || ReferenceEquals(sourceSystem, destinationSystem))
+            return false;
+
+        // Electricity traverses the same resource-filtered links used by the native distributor.
+        _connectedSystems.Clear();
+        sourceSystem.ConveyorGroupConnections.GetConnectedSystems(sourceSystem,
+            new IConveyorGroupConnections.LinkFilterArgs(electricity), _connectedSystems);
+        return !_connectedSystems.Contains(destinationSystem);
+    }
+
+    private static bool IsClear(Session server, FunctionalBlockComponent source, FunctionalBlockComponent destination,
+        CubeGridComponent sourceGrid, CubeGridComponent destinationGrid, Vector3D start, Vector3D end)
     {
         var physics = server.Get<IPhysics>();
-        if (physics is null)
+        var sourcePhysics = sourceGrid.Entity.TryGet<GridPhysicsComponent>();
+        var destinationPhysics = destinationGrid.Entity.TryGet<GridPhysicsComponent>();
+        if (physics is null || sourcePhysics is null || destinationPhysics is null)
             return false;
-        var ray = RayCastArgs.CreateFromTo(start, end);
+
+        using var ray = RayCastArgs.CreateFromTo(start, end);
         Buffer<SweepQueryHit> hits = default;
         try
         {
-            ray.IgnoredEntities.Add(sourceGrid.DEntity);
-            ray.IgnoredEntities.Add(destinationGrid.DEntity);
-            physics.CastRay(hits, in ray, CollisionPreset.Closest);
-            return hits.Count == 0;
+            // Request sub-collider hits so that a battery hit cannot hide another block
+            // on the same body. Unknown hits block the link.
+            physics.CastRay(hits, in ray, CollisionPresetType.AllHits);
+            foreach (ref readonly var hit in hits.ReadOnlyData)
+            {
+                if (hit.Body == sourcePhysics.DEntity &&
+                    ReferenceEquals(sourcePhysics.TryGetEntityFromSubCollider(hit.SubCollider), source.Entity))
+                    continue;
+                if (hit.Body == destinationPhysics.DEntity &&
+                    ReferenceEquals(destinationPhysics.TryGetEntityFromSubCollider(hit.SubCollider), destination.Entity))
+                    continue;
+                return false;
+            }
+            return true;
         }
         finally
         {
             hits.Dispose();
-            ray.Dispose();
         }
     }
 
