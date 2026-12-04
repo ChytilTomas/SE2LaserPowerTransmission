@@ -77,7 +77,13 @@ internal static class Hooks
     public static void Detach()
     {
         Volatile.Write(ref _clientSession, null);
+#if NATIVE_CONSUMER_TRACE
+        var previous = Interlocked.Exchange(ref _serverPause, null);
+        if (previous is not null)
+            NativeConsumerTrace.OnWorldDetached(previous.Scene);
+#else
         Volatile.Write(ref _serverPause, null);
+#endif
         LaserBeam.Hide();
         LinkAudio.Stop();
     }

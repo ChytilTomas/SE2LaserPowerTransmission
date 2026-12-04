@@ -20,6 +20,8 @@ internal static class NativeConsumerTrace
 {
     private const string Zero = "LPT TRACE 0";
     private const string Demand = "LPT TRACE 5";
+    private const string LowDemand = "LPT TRACE 100";
+    private const string PauseRetire = "LPT TRACE PAUSE RETIRE";
     private const string Retire = "LPT TRACE RETIRE";
     private const int DemandKW = 5000;
     private const int RetirementTimeoutTicks = 120;
@@ -29,6 +31,7 @@ internal static class NativeConsumerTrace
     private static Scene? _scene;
     private static long _tick;
     private static string? _status;
+    private static bool _cleanRetirement;
 
     public static void Declare(Feature feature)
     {
@@ -56,35 +59,43 @@ internal static class NativeConsumerTrace
             _scene = __instance;
             _tick = 0;
             _status = null;
+            Volatile.Write(ref _cleanRetirement, false);
         }
         _tick++;
         if (_fixture is not { } fixture)
             return;
 
         fixture.Prepare(_tick, paused);
-        if (!__instance.IsEntityAlive(fixture.Node.Entity))
-        {
-            Trace("consumer child gone; retirement unverified");
-            Volatile.Write(ref _fixture, null);
+        if (!__instance.IsEntityAlive(fixture.Node.Entity) || fixture.CloseRequested)
             return;
-        }
 
-        string? command = ReadValidCommand((Session)__instance.UserObject!, fixture.Battery);
-        if (paused || command is null || command == Retire)
+        var server = (Session)__instance.UserObject!;
+        var (command, failure) = ReadFixture(server, fixture.Battery);
+        if (failure is not null)
+            Trace($"fixture invalid: {failure}; withdrawing demand and rejecting attribution");
+        if (command == PauseRetire && !fixture.RetireRequested && !paused)
+            Trace("pause-retirement armed; open the pause menu to request zero");
+        if (command == Retire || (command == PauseRetire && paused))
+            fixture.RetireRequested = true;
+        if (paused || command is null || fixture.RetireRequested)
         {
             fixture.Suspended = paused || command is null;
-            if (paused || command == Retire || command is null)
-                fixture.RequireZeroCommand = true;
+            fixture.RequireZeroCommand = true;
         }
         else if (command == Zero)
         {
             fixture.RequireZeroCommand = false;
         }
-        if (command == Retire)
-            fixture.RetireRequested = true;
         fixture.Command = command;
-        fixture.Request(command == Demand && !fixture.RequireZeroCommand &&
-            !fixture.Suspended && !fixture.RetireRequested && fixture.CanRequestPower ? DemandKW : 0);
+        int demand = command switch
+        {
+            Demand => DemandKW,
+            LowDemand => 100,
+            PauseRetire => fixture.RequestedKW,
+            _ => 0
+        };
+        fixture.Request(!fixture.RequireZeroCommand && !fixture.Suspended &&
+            !fixture.RetireRequested && fixture.CanRequestPower ? demand : 0);
         fixture.RememberRequest();
     }
 
@@ -101,13 +112,26 @@ internal static class NativeConsumerTrace
         }
         if (!__instance.IsEntityAlive(fixture.Node.Entity))
         {
-            Trace("consumer child gone; retirement unverified");
-            Volatile.Write(ref _fixture, null);
+            if (fixture.CloseRequested)
+            {
+                Volatile.Write(ref _cleanRetirement, true);
+                Volatile.Write(ref _fixture, null);
+                Log.Write($"Trace tick={_tick} controlled retirement complete; owned consumer gone.");
+            }
+            else
+            {
+                fixture.ObserveLostConsumer(server, paused);
+            }
             return;
         }
-        string? command = ReadValidCommand(server, fixture.Battery);
+        if (fixture.CloseRequested)
+            return;
+
+        var (command, failure) = ReadFixture(server, fixture.Battery);
         if (paused || command is null)
         {
+            if (failure is not null)
+                Trace($"fixture invalid: {failure}; withdrawing demand and rejecting attribution");
             fixture.Suspended = true;
             fixture.RequireZeroCommand = true;
             fixture.Request(0);
@@ -116,8 +140,18 @@ internal static class NativeConsumerTrace
             return;
 
         server.MarkEntityForClose(fixture.Node.Entity);
-        Log.Write($"Trace tick={_tick} retired consumer after zero redistribution and quiet tick; ledger credit=0.");
-        Volatile.Write(ref _fixture, null);
+        fixture.CloseRequested = true;
+        Log.Write($"Trace tick={_tick} requested consumer close after zero redistribution and quiet tick; ledger credit=0.");
+    }
+
+    public static void OnWorldDetached(Scene scene)
+    {
+        if (!ReferenceEquals(Volatile.Read(ref _scene), scene))
+            return;
+        bool clean = Volatile.Read(ref _cleanRetirement) && Volatile.Read(ref _fixture) is null;
+        Log.Write(clean
+            ? "Trace session detached after confirmed consumer retirement; ledger credit=0."
+            : "Trace session detached without a confirmed retirement; observations discarded; ledger credit=0.");
     }
 
     private static void TryAttach(Session server)
@@ -126,7 +160,7 @@ internal static class NativeConsumerTrace
         foreach (var entity in server.GetEntitiesOfType<ResourceContainerInventoryComponent>())
         {
             var candidate = entity.TryGet<ResourceContainerInventoryComponent>();
-            if (candidate is null || ReadValidCommand(server, candidate) != Zero)
+            if (candidate is null || ReadFixture(server, candidate).Command != Zero)
                 continue;
             if (selected is not null)
             {
@@ -150,22 +184,25 @@ internal static class NativeConsumerTrace
 
         var node = ResourceNode.CreateConsumer(selected.ResourceType.Name, FixedPoint.Zero, 1, ResourceFlowType.Adaptive)
             .AttachTo(selected.Entity);
+        Volatile.Write(ref _cleanRetirement, false);
         Volatile.Write(ref _fixture, new Fixture(selected, distributor, node));
         Trace("attached one consumer at zero demand; ledger credit=0");
     }
 
-    private static string? ReadValidCommand(Session server, ResourceContainerInventoryComponent battery)
+    private static (string? Command, string? Failure) ReadFixture(Session server, ResourceContainerInventoryComponent battery)
     {
         var entity = battery.Entity;
-        if (!server.Scene.IsEntityAlive(entity.DEntity) || !server.IsEntityInScene(entity) ||
-            entity.TryGet<FunctionalBlockComponent>() is not { Functional: true } block ||
-            block.Data.Has<DisabledTag>() || block.Grid is not { GridClosing: false } grid ||
-            grid.CubeBlockStorage.CubeBlockCount != 1 ||
+        if (!server.Scene.IsEntityAlive(entity.DEntity) || !server.IsEntityInScene(entity))
+            return (null, "supplier no longer in scene");
+        if (entity.TryGet<FunctionalBlockComponent>() is not { Functional: true } block || block.Data.Has<DisabledTag>())
+            return (null, "supplier disabled or nonfunctional");
+        if (block.Grid is not { GridClosing: false } grid || grid.CubeBlockStorage.CubeBlockCount != 1 ||
             grid.Entity.TryGet<GridPhysicsComponent>()?.GridMotionType != BodyArgs.Motion.Static ||
-            battery.Mode != ContainerMode.Discharge || battery.ResourceType.Guid != Electricity ||
-            server.TryGet<IGameMode>() is not { } gameMode || !gameMode.IsSurvival(entity) ||
             grid.Entity.TryGet<ConveyorSystemComponent>() is not { } system)
-            return null;
+            return (null, "grid closing, dynamic, or no longer a one-block fixture");
+        if (battery.Mode != ContainerMode.Discharge || battery.ResourceType.Guid != Electricity ||
+            server.TryGet<IGameMode>() is not { } gameMode || !gameMode.IsSurvival(entity))
+            return (null, "requires a Survival electricity battery in Empty mode");
 
         Connected.Clear();
         system.ConveyorGroupConnections.GetConnectedSystems(system,
@@ -173,11 +210,12 @@ internal static class NativeConsumerTrace
         foreach (var connected in Connected)
         {
             if (!ReferenceEquals(connected, system))
-                return null;
+                return (null, "native electrical network no longer isolated");
         }
 
         string name = block.DisplayName.RawText;
-        return name is Zero or Demand or Retire ? name : null;
+        return name is Zero or Demand or LowDemand or Retire or PauseRetire
+            ? (name, null) : (null, "unrecognized diagnostic name");
     }
 
     private static void BeforeDebit(ResourceContainerComponent component,
@@ -228,6 +266,10 @@ internal static class NativeConsumerTrace
         public bool Suspended;
         public bool RequireZeroCommand;
         public bool RetireRequested;
+        public bool CloseRequested;
+        public int RequestedKW => (int)_requested;
+        private int _lostConsumerTicks;
+        private bool _lossObservationEnded;
         public string? Command;
         public bool CanRequestPower => !_timedOut && (_requested > FixedPoint.Zero ? _grant is not null : _zeroConfirmed);
         private bool _draining = true;
@@ -257,6 +299,8 @@ internal static class NativeConsumerTrace
             Suspended = paused;
             if (paused && !_wasPaused)
                 Log.Write($"Trace tick={tick} paused; pending grant stays unconfirmed.");
+            if (!paused && _wasPaused)
+                Log.Write($"Trace tick={tick} resumed; retirement-pending={RetireRequested}; no paused interval accepted.");
             _wasPaused = paused;
         }
 
@@ -281,6 +325,25 @@ internal static class NativeConsumerTrace
             _sampledFlow = flow;
             Interlocked.Add(ref _supplierDebit, debit);
             Interlocked.Increment(ref _samples);
+        }
+
+        public void ObserveLostConsumer(Session server, bool paused)
+        {
+            if (_lossObservationEnded)
+                return;
+            bool supplierAlive = server.Scene.IsEntityAlive(Battery.Entity.DEntity) && server.IsEntityInScene(Battery.Entity);
+            FixedPoint? supplier = supplierAlive ? Battery.CurrentChargeFlowRate : null;
+            if (_lostConsumerTicks == 0 || _samples != 0)
+                Log.Write(FormattableString.Invariant(
+                    $"Trace tick={_tick} unexpected consumer loss; supplier-alive={supplierAlive} supplier={supplier?.ToString() ?? "unavailable"} kW debit-raw={_supplierDebit}; no retirement acknowledgement or ledger credit."));
+            if (paused)
+                return;
+            _lostConsumerTicks++;
+            if (!supplierAlive || (supplier == FixedPoint.Zero && _supplierDebit == 0) || _lostConsumerTicks >= RetirementTimeoutTicks)
+            {
+                _lossObservationEnded = true;
+                Log.Write($"Trace tick={_tick} lost-consumer observation ended; replacement blocked until a new session.");
+            }
         }
 
         public bool ConsumeTick(Session server, string? command, bool paused)
@@ -388,7 +451,7 @@ internal static class NativeConsumerTrace
                 }
             }
 
-            return validFixture && command == Retire && RetireRequested && !_timedOut && _zeroConfirmed &&
+            return validFixture && (command is Retire or PauseRetire) && RetireRequested && !_timedOut && _zeroConfirmed &&
                 _requested == FixedPoint.Zero && nativeDemand == FixedPoint.Zero && bothZero &&
                 _supplierDebit == 0 && _sampledFlow == FixedPoint.Zero && samples <= 1;
         }
