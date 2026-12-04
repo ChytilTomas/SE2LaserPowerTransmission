@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "maxRangeKm": 50,
+  "maxTransmitterInputMW": 50,
+  "maxReceiverOutputMW": 45,
+  "nearEfficiency": 0.9,
+  "farEfficiency": 0.6,
+  "atmosphereEfficiencyMultiplier": 0.9,
+  "defaultSourceBatteryReserveFraction": 0.2,
+  "maxReceiversPerTransmitter": 1,
+  "maxTransmittersPerReceiver": 1,
+  "beamDamageEnabled": false,
+  "autoReconnect": true,
+  "beamColorHex": "#67E8F9",
+  "directionalBeamAnimation": true,
+  "transmitterDimensionsMeters": [5, 5, 5],
+  "receiverDimensionsMeters": [5, 5, 2.5]
+}

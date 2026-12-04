@@ -1,0 +1,18 @@
+{
+  "transmitter": {
+    "event": "event:/SFX/Block/ReactorLarge",
+    "rangeMetres": 30,
+    "volume": 0.55,
+    "lowPitch": 0.85,
+    "highPitch": 1.04
+  },
+  "receiver": {
+    "event": "event:/SFX/Block/ReactorSmall",
+    "rangeMetres": 20,
+    "volume": 0.275,
+    "lowPitch": 0.94,
+    "highPitch": 1.06
+  },
+  "smoothingSeconds": 0.18,
+  "fadeOutSeconds": 0.07
+}
