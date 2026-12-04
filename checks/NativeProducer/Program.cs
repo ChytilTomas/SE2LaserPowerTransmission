@@ -44,6 +44,7 @@ internal static class NativeProducerProbe
 
     private static unsafe void Check<T>(MethodInfo convert) where T : unmanaged
     {
+        AllocationProvenance.Check<T>(convert);
         var definition = new ResourceContainerDefinition();
         typeof(ResourceContainerDefinition).GetProperty(nameof(definition.MaxChargingRate))!
             .SetValue(definition, (FixedPoint)OfferKW);
