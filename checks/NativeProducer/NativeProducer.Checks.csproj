@@ -7,6 +7,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.3.6" />
     <Reference Include="$(Game2Dir)/Game2.Simulation.dll;$(Game2Dir)/VRage.DCS.dll;$(Game2Dir)/VRage.Library.dll">
       <Private>false</Private>
     </Reference>
