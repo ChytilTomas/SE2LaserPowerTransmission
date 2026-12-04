@@ -18,11 +18,16 @@ internal static class Hooks
 {
     private static PauseManager? _serverPause;
     private static Session? _clientSession;
+#if !NATIVE_CONSUMER_TRACE
     private static FieldInfo? _itemsConfiguration;
     private static BatteryTransfer? _transfer;
+#endif
 
     public static void Declare()
     {
+#if NATIVE_CONSUMER_TRACE
+        Feature.Define("Native transmitter trace (ledger disabled)", NativeConsumerTrace.Declare);
+#else
         var electrical = Feature.Define("Battery-to-battery transfer", feature =>
         {
             _itemsConfiguration = feature.NeedField(typeof(ResourceContainerInventoryComponent), "_items");
@@ -41,6 +46,7 @@ internal static class Hooks
                 nameof(LaserBeam.AfterUpdateTransform), args: []);
         }, electrical);
         Feature.Define("Laser positional audio", LinkAudio.Declare, electrical);
+#endif
     }
 
     // Publish the exact server scene's pause manager from the engine thread.
@@ -83,6 +89,17 @@ internal static class Hooks
         Volatile.Read(ref _serverPause) is { IsPaused: false } pause &&
         ReferenceEquals(pause.Scene, serverScene);
 
+#if NATIVE_CONSUMER_TRACE
+    public static bool IsTraceServer(Scene scene, out bool paused)
+    {
+        var pause = Volatile.Read(ref _serverPause);
+        paused = pause?.IsPaused ?? true;
+        return pause is not null && ReferenceEquals(pause.Scene, scene) &&
+            scene.UserObject is Session server && !server.IsUnloading;
+    }
+#endif
+
+#if !NATIVE_CONSUMER_TRACE
     private static void AfterSceneTick(Scene __instance)
     {
         var pause = Volatile.Read(ref _serverPause);
@@ -92,4 +109,5 @@ internal static class Hooks
             _transfer?.Tick(server, pause.IsPaused);
         }
     }
+#endif
 }

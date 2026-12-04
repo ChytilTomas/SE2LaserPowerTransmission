@@ -4,6 +4,7 @@
     <!-- The game runs on .NET 9. A newer SDK (10.x) builds this fine. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);checks/**</DefaultItemExcludes>
     <TargetFramework>net9.0</TargetFramework>
+    <DefineConstants Condition="'$(NativeConsumerDiagnostic)' == 'true'">$(DefineConstants);NATIVE_CONSUMER_TRACE</DefineConstants>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
