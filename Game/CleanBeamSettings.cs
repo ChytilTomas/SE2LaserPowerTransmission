@@ -14,7 +14,7 @@ internal static class CleanBeamSettings
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     internal sealed record Settings(string CoreRgb = "#F0FAFF", string BeamRgb = "#40BFFF",
-        float CoreWidth = 2.5f, float CoreBrightness = 0.88f, float GlowWidth = 12f);
+        float CoreWidth = 2.5f, float CoreBrightness = 0.88f, float GlowWidth = 23f);
 
     internal static Settings Style { get; private set; } = new();
     internal static ColorSRGB CoreColor { get; private set; } = Rgb("#F0FAFF", 0.88f);

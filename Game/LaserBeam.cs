@@ -34,9 +34,7 @@ internal static class LaserBeam
         var style = CleanBeamSettings.Style;
         var core = CleanBeamSettings.CoreColor;
         var tint = CleanBeamSettings.Tint;
-        var outer = new ColorSRGB(tint, 0.05f * style.CoreBrightness);
-        var glow = new ColorSRGB(tint, 0.17f * style.CoreBrightness);
-        var inner = new ColorSRGB(tint, 0.32f * style.CoreBrightness);
+        var outerTint = new ColorSRGB((byte)64, (byte)217, (byte)255);
         var start = link.Start;
         var end = link.End;
         if (Vector3D.Cross(delta, (start + end) * 0.5 - __instance.CameraTransform).LengthSquared() < 1e-10)
@@ -49,10 +47,15 @@ internal static class LaserBeam
             end = position + cross;
         }
 
-        // All layers share their endpoints, without separate white endpoint strokes.
-        __instance.DrawLine(start, outer, end, outer, style.GlowWidth);
-        __instance.DrawLine(start, glow, end, glow, 0.68f * style.GlowWidth);
-        __instance.DrawLine(start, inner, end, inner, Math.Max(style.CoreWidth, 0.38f * style.GlowWidth));
+        // Layer soft, antialiased native ribbons into a steady bloom profile.
+        // Every layer follows the same endpoints as the unchanged core.
+        DrawHaloLayer(__instance, start, end, outerTint, style.GlowWidth, 0.025f * style.CoreBrightness);
+        DrawHaloLayer(__instance, start, end, outerTint, 0.84f * style.GlowWidth, 0.045f * style.CoreBrightness);
+        DrawHaloLayer(__instance, start, end, outerTint, 0.70f * style.GlowWidth, 0.075f * style.CoreBrightness);
+        DrawHaloLayer(__instance, start, end, tint, 0.56f * style.GlowWidth, 0.105f * style.CoreBrightness);
+        DrawHaloLayer(__instance, start, end, tint, 0.43f * style.GlowWidth, 0.14f * style.CoreBrightness);
+        DrawHaloLayer(__instance, start, end, tint, Math.Max(style.CoreWidth, 0.31f * style.GlowWidth),
+            0.19f * style.CoreBrightness);
         __instance.DrawLine(start, core, end, core, style.CoreWidth);
 #else
         // The game builds a camera-facing ribbon. Looking exactly along it has no usable normal.
@@ -72,4 +75,12 @@ internal static class LaserBeam
         __instance.DrawLine(link.Start, core, link.End, core, 1.1f);
 #endif
     }
+#if WIRELESS_LINK
+    private static void DrawHaloLayer(UI3DSessionComponent renderer, Vector3D start, Vector3D end,
+        ColorSRGB tint, float width, float opacity)
+    {
+        var color = new ColorSRGB(tint, opacity);
+        renderer.DrawLine(start, color, end, color, width);
+    }
+#endif
 }
