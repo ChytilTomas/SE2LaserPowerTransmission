@@ -12,6 +12,11 @@ internal static class LaserBeam
 
     public static void Publish(Scene serverScene, Vector3D start, Vector3D end, decimal deliveredMW, decimal inputMW)
     {
+        var current = Volatile.Read(ref _active);
+        if (current is not null && ReferenceEquals(current.ServerScene, serverScene) &&
+            current.Start == start && current.End == end &&
+            current.DeliveredMW == (float)deliveredMW && current.InputMW == (float)inputMW)
+            return;
         Volatile.Write(ref _active, new Link(serverScene, start, end, (float)deliveredMW, (float)inputMW));
     }
 

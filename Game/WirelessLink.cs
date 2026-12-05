@@ -1,3 +1,4 @@
+using Keen.VRage.Library.Mathematics;
 using System.Text.Json;
 using Keen.VRage.DCS.Components;
 using Keen.Game2.Simulation.GameSystems.Ownership;
@@ -31,6 +32,8 @@ internal static class WirelessLink
     private const int DefaultRangeMetres = 100;
     private const int MaximumRangeMetres = 50_000;
     private static int _rangeMetres = DefaultRangeMetres;
+    private const int LongPathIntervalMs = 100;
+    private static PathCheck? _pathCheck;
 
     internal static void Declare(Feature feature)
     {
@@ -58,7 +61,10 @@ internal static class WirelessLink
             Log.Write($"Wireless graph link ended: {_lastDisconnect}.");
         }
         if (paused) { Wait("simulation paused"); return; }
-        if (!TryFind(server, out var tx, out var rx)) { Wait("need exactly one enabled functional LPT TX and LPT RX"); return; }
+        if (!TryFind(server, out var tx, out var rx)) { Wait("need exactly one LPT TX and LPT RX"); return; }
+        if (!tx.Enabled) { Wait("LPT TX switched off"); return; }
+        if (!rx.Enabled) { Wait("LPT RX switched off"); return; }
+        if (!tx.Functional || !rx.Functional) { Wait("an endpoint is incomplete or damaged"); return; }
         if (tx.Grid is not { GridClosing: false } txGrid || rx.Grid is not { GridClosing: false } rxGrid ||
             ReferenceEquals(txGrid, rxGrid) ||
             txGrid.Entity.TryGet<GridPhysicsComponent>()?.GridMotionType != BodyArgs.Motion.Static ||
@@ -83,8 +89,8 @@ internal static class WirelessLink
         var distance = (end - start).Length();
         if (!double.IsFinite(distance) || distance < 3 || distance > _rangeMetres)
         { Wait($"endpoint distance is outside 3–{_rangeMetres} m"); return; }
-        if (!BatteryTransfer.IsClear(server, tx, rx, txGrid, rxGrid, start, end))
-        { Wait("line of sight obstructed or unavailable"); return; }
+        if (!CheckPath(server, tx, rx, txGrid, rxGrid, start, end, distance))
+        { Wait("line of sight obstructed or unavailable", retainPathCheck: true); return; }
 
         var wanted = new Edge(server, txSystem, a, rxSystem, b, tx.Entity, rx.Entity);
         if (_active is not null && _active != wanted)
@@ -131,12 +137,12 @@ internal static class WirelessLink
         LaserBeam.Publish(server.Scene, start, end, 1m, 1m);
     }
 
-    private static bool TryFind(Session server, out FunctionalBlockComponent tx, out FunctionalBlockComponent rx)
+    private static bool TryFind(Session server, out PowerableBlockComponent tx, out PowerableBlockComponent rx)
     {
         tx = rx = null!;
         foreach (var entity in server.GetEntitiesOfType<ConveyorComponent>())
         {
-            if (entity.TryGet<FunctionalBlockComponent>() is not PowerableBlockComponent { Functional: true, Enabled: true } block)
+            if (entity.TryGet<FunctionalBlockComponent>() is not PowerableBlockComponent block)
                 continue;
             switch (block.DisplayName.RawText)
             {
@@ -147,6 +153,29 @@ internal static class WirelessLink
         }
         return tx is not null && rx is not null;
     }
+
+    private static bool CheckPath(Session server, FunctionalBlockComponent tx, FunctionalBlockComponent rx,
+        CubeGridComponent txGrid, CubeGridComponent rxGrid, Vector3D start, Vector3D end, double distance)
+    {
+        if (distance <= DefaultRangeMetres)
+        {
+            _pathCheck = null;
+            return BatteryTransfer.IsClear(server, tx, rx, txGrid, rxGrid, start, end);
+        }
+
+        long now = Environment.TickCount64;
+        if (_pathCheck is { } sample && ReferenceEquals(sample.Session, server) &&
+            ReferenceEquals(sample.Tx, tx.Entity) && ReferenceEquals(sample.Rx, rx.Entity) &&
+            sample.Start == start && sample.End == end && now < sample.NextSample)
+            return sample.Clear;
+
+        bool clear = BatteryTransfer.IsClear(server, tx, rx, txGrid, rxGrid, start, end);
+        _pathCheck = new PathCheck(server, tx.Entity, rx.Entity, start, end, now + LongPathIntervalMs, clear);
+        return clear;
+    }
+
+    private readonly record struct PathCheck(Session Session, Entity Tx, Entity Rx, Vector3D Start, Vector3D End,
+        long NextSample, bool Clear);
 
     private static bool HasConflictingOwner(FunctionalBlockComponent block, IdentityId owner) =>
         block.Entity.TryGet<OwnershipComponent>() is { } explicitOwner && !owner.Equals(explicitOwner.Owner);
@@ -243,17 +272,19 @@ internal static class WirelessLink
             Disconnect("stock conveyor link involves the transmitter or the wireless receiver node");
     }
 
-    private static void Wait(string reason)
+    private static void Wait(string reason, bool retainPathCheck = false)
     {
-        Disconnect(reason);
+        Disconnect(reason, retainPathCheck);
         if (_status == reason)
             return;
         _status = reason;
         Log.Write($"Wireless link waiting: {reason}.");
     }
 
-    private static void Disconnect(string reason)
+    private static void Disconnect(string reason, bool retainPathCheck = false)
     {
+        if (!retainPathCheck)
+            _pathCheck = null;
         LaserBeam.Hide();
         if (_active is not { } edge)
             return;
