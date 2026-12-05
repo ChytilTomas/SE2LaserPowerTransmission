@@ -1,3 +1,9 @@
+#if WIRELESS_LINK
+using Keen.Game2.Client.GameSystems.CameraSystems;
+using Keen.Game2.Client.GameSystems.PlayerControl;
+using Keen.VRage.DCS.Components;
+using Keen.VRage.Render.Contracts;
+#endif
 using Keen.Game2.Client.GameSystems.UI3D;
 using Keen.VRage.DCS.Scenes;
 using Keen.VRage.Library.Mathematics;
@@ -6,18 +12,20 @@ namespace SE2LaserPowerTransmission.Game;
 
 internal static class LaserBeam
 {
-    internal sealed record Link(Scene ServerScene, Vector3D Start, Vector3D End, float DeliveredMW, float InputMW);
+    internal sealed record Link(Scene ServerScene, Vector3D Start, Vector3D End, float DeliveredMW, float InputMW, bool IsObstruction);
     private static Link? _active;
-    internal static Link? Current => Volatile.Read(ref _active);
+    internal static Link? Current => Volatile.Read(ref _active) is { IsObstruction: false } link ? link : null;
 
-    public static void Publish(Scene serverScene, Vector3D start, Vector3D end, decimal deliveredMW, decimal inputMW)
+    public static void Publish(Scene serverScene, Vector3D start, Vector3D end, decimal deliveredMW, decimal inputMW,
+        bool isObstruction = false)
     {
         var current = Volatile.Read(ref _active);
         if (current is not null && ReferenceEquals(current.ServerScene, serverScene) &&
             current.Start == start && current.End == end &&
-            current.DeliveredMW == (float)deliveredMW && current.InputMW == (float)inputMW)
+            current.DeliveredMW == (float)deliveredMW && current.InputMW == (float)inputMW &&
+            current.IsObstruction == isObstruction)
             return;
-        Volatile.Write(ref _active, new Link(serverScene, start, end, (float)deliveredMW, (float)inputMW));
+        Volatile.Write(ref _active, new Link(serverScene, start, end, (float)deliveredMW, (float)inputMW, isObstruction));
     }
 
     public static void Hide()
@@ -26,7 +34,11 @@ internal static class LaserBeam
             Volatile.Write(ref _active, null);
     }
 
-    public static void AfterUpdateTransform(UI3DSessionComponent __instance)
+    public static void AfterUpdateTransform(UI3DSessionComponent __instance
+#if WIRELESS_LINK
+        , RenderContracts ____renderContracts, ClientPlayersSessionComponent ____players
+#endif
+    )
     {
         var link = Volatile.Read(ref _active);
         bool visible = link is not null && Hooks.IsBeamClient(__instance.Entity.Scene, link.ServerScene);
@@ -35,33 +47,61 @@ internal static class LaserBeam
 
         var delta = link.End - link.Start;
 #if WIRELESS_LINK
-        CleanBeamSettings.Reload();
-        var style = CleanBeamSettings.Style;
-        var core = CleanBeamSettings.CoreColor;
-        var tint = CleanBeamSettings.Tint;
-        var outerTint = new ColorSRGB((byte)64, (byte)217, (byte)255);
-        var start = link.Start;
-        var end = link.End;
-        if (Vector3D.Cross(delta, (start + end) * 0.5 - __instance.CameraTransform).LengthSquared() < 1e-10)
+        if (link.IsObstruction)
         {
-            var axis = Math.Abs(delta.X) < 0.9 * delta.Length() ? Vector3D.Right : Vector3D.Up;
-            var cross = Vector3D.Normalize(Vector3D.Cross(delta, axis)) * 0.07;
-            var position = (start - __instance.CameraTransform).LengthSquared() <
-                (end - __instance.CameraTransform).LengthSquared() ? start : end;
-            start = position - cross;
-            end = position + cross;
+            if (Vector3D.Cross(delta, (link.Start + link.End) * 0.5 - __instance.CameraTransform).LengthSquared() >= 1e-10)
+            {
+                var red = new ColorSRGB((byte)255, (byte)0, (byte)0);
+                __instance.DrawLine(link.Start, red, link.End, red, 1.25f);
+            }
+            return;
         }
 
-        // Layer soft, antialiased native ribbons into a steady bloom profile.
-        // Every layer follows the same endpoints as the unchanged core.
-        DrawHaloLayer(__instance, start, end, outerTint, style.GlowWidth, 0.025f * style.CoreBrightness);
-        DrawHaloLayer(__instance, start, end, outerTint, 0.84f * style.GlowWidth, 0.045f * style.CoreBrightness);
-        DrawHaloLayer(__instance, start, end, outerTint, 0.70f * style.GlowWidth, 0.075f * style.CoreBrightness);
-        DrawHaloLayer(__instance, start, end, tint, 0.56f * style.GlowWidth, 0.105f * style.CoreBrightness);
-        DrawHaloLayer(__instance, start, end, tint, 0.43f * style.GlowWidth, 0.14f * style.CoreBrightness);
-        DrawHaloLayer(__instance, start, end, tint, Math.Max(style.CoreWidth, 0.31f * style.GlowWidth),
-            0.19f * style.CoreBrightness);
-        __instance.DrawLine(start, core, end, core, style.CoreWidth);
+        var camera = ____players.LocalPlayerController.CameraSystem.RenderCameraEntity.TryGet<CameraComponent>();
+        if (camera is null || camera.Resolution.Y <= 0)
+            return;
+
+        var forward = (Vector3D)____renderContracts.GetSettings().CameraTransform.Orientation.GetForward();
+        var start = link.Start - __instance.CameraTransform;
+        var end = link.End - __instance.CameraTransform;
+        double startDepth = Vector3D.Dot(start, forward);
+        double endDepth = Vector3D.Dot(end, forward);
+        double near = camera.NearPlane;
+        if (startDepth < near && endDepth < near)
+            return;
+        if (startDepth < near)
+        {
+            start += (end - start) * ((near - startDepth) / (endDepth - startDepth));
+            startDepth = near;
+        }
+        else if (endDepth < near)
+        {
+            end += (start - end) * ((near - endDepth) / (startDepth - endDepth));
+            endDepth = near;
+        }
+
+        // The projected axis determines a screen-plane normal even when the beam crosses the near plane.
+        var projected = end / endDepth - start / startDepth;
+        var normal = Vector3D.Cross(forward, projected);
+        if (normal.LengthSquared() <= 1e-24)
+            return;
+        var perpendicular = (Vector3)Vector3D.Normalize(normal);
+        float metresPerPixel = 2f * MathF.Tan(camera.FieldOfView * 0.5f) / camera.Resolution.Y;
+        var ribbon = new Ribbon((Vector3)start, (Vector3)end, perpendicular,
+            (float)startDepth * metresPerPixel, (float)endDepth * metresPerPixel);
+
+        CleanBeamSettings.Reload();
+        var style = CleanBeamSettings.Style;
+        var tint = CleanBeamSettings.Tint;
+        var outerTint = new ColorSRGB((byte)64, (byte)217, (byte)255);
+        float glow = style.CoreBrightness;
+        ribbon.Draw(__instance, new ColorSRGB(outerTint, 0.025f * glow), style.GlowWidth);
+        ribbon.Draw(__instance, new ColorSRGB(outerTint, 0.045f * glow), 0.84f * style.GlowWidth);
+        ribbon.Draw(__instance, new ColorSRGB(outerTint, 0.075f * glow), 0.70f * style.GlowWidth);
+        ribbon.Draw(__instance, new ColorSRGB(tint, 0.105f * glow), 0.56f * style.GlowWidth);
+        ribbon.Draw(__instance, new ColorSRGB(tint, 0.14f * glow), 0.43f * style.GlowWidth);
+        ribbon.Draw(__instance, new ColorSRGB(tint, 0.19f * glow), Math.Max(style.CoreWidth, 0.31f * style.GlowWidth));
+        ribbon.Draw(__instance, CleanBeamSettings.CoreColor, style.CoreWidth);
 #else
         // The game builds a camera-facing ribbon. Looking exactly along it has no usable normal.
         if (Vector3D.Cross(delta, (link.Start + link.End) * 0.5 - __instance.CameraTransform).LengthSquared() < 1e-10)
@@ -81,11 +121,21 @@ internal static class LaserBeam
 #endif
     }
 #if WIRELESS_LINK
-    private static void DrawHaloLayer(UI3DSessionComponent renderer, Vector3D start, Vector3D end,
-        ColorSRGB tint, float width, float opacity)
+    private readonly record struct Ribbon(Vector3 Start, Vector3 End, Vector3 Perpendicular,
+        float StartScale, float EndScale)
     {
-        var color = new ColorSRGB(tint, opacity);
-        renderer.DrawLine(start, color, end, color, width);
+        internal void Draw(UI3DSessionComponent renderer, ColorSRGB color, float width)
+        {
+            var startOffset = Perpendicular * (width * StartScale);
+            var endOffset = Perpendicular * (width * EndScale);
+            var material = new Vector2(1f, width);
+            renderer.DrawQuad(
+                Start - startOffset, color, new Vector2(0f, -StartScale), material,
+                End - endOffset, color, new Vector2(1f, -EndScale), material,
+                End + endOffset, color, new Vector2(1f, EndScale), material,
+                Start + startOffset, color, new Vector2(0f, StartScale), material,
+                1f, shadeType: UI3DSessionComponent.ShadeType.SolidConstantWidth);
+        }
     }
 #endif
 }

@@ -50,6 +50,10 @@ internal static class Hooks
 #endif
         Feature.Define("Laser beam", feature =>
         {
+#if WIRELESS_LINK
+            feature.NeedField(typeof(UI3DSessionComponent), "_renderContracts");
+            feature.NeedField(typeof(UI3DSessionComponent), "_players");
+#endif
             feature.Postfix(typeof(UI3DSessionComponent), "UpdateTransform", typeof(LaserBeam),
                 nameof(LaserBeam.AfterUpdateTransform), args: []);
         }, electrical);

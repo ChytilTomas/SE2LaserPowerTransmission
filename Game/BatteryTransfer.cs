@@ -129,7 +129,7 @@ internal sealed class BatteryTransfer(Limits limits, FieldInfo? itemsConfigurati
         var end = destinationGrid.GetWorldTransform(destination.GetFirstOccupiedCell()).Position;
         var metres = (end - start).Length();
         if (!double.IsFinite(metres) || metres < 3 || metres > 100 ||
-            !IsClear(server, source, destination, sourceGrid, destinationGrid, start, end))
+            !IsClear(server, source, destination, sourceGrid, destinationGrid, start, end, out _))
         {
             Suspend("requires a clear path between 3 and 100 metres");
             return;
@@ -401,8 +401,10 @@ internal sealed class BatteryTransfer(Limits limits, FieldInfo? itemsConfigurati
     }
 
     internal static bool IsClear(Session server, FunctionalBlockComponent source, FunctionalBlockComponent destination,
-        CubeGridComponent sourceGrid, CubeGridComponent destinationGrid, Vector3D start, Vector3D end)
+        CubeGridComponent sourceGrid, CubeGridComponent destinationGrid, Vector3D start, Vector3D end,
+        out SweepQueryHit? obstruction)
     {
+        obstruction = null;
         var physics = server.Get<IPhysics>();
         var sourcePhysics = sourceGrid.Entity.TryGet<GridPhysicsComponent>();
         var destinationPhysics = destinationGrid.Entity.TryGet<GridPhysicsComponent>();
@@ -416,17 +418,29 @@ internal sealed class BatteryTransfer(Limits limits, FieldInfo? itemsConfigurati
             // Request sub-collider hits so that a battery hit cannot hide another block
             // on the same body. Unknown hits block the link.
             physics.CastRay(hits, in ray, CollisionPresetType.AllHits);
+            bool clear = true;
+            double closest = double.PositiveInfinity;
+            var direction = end - start;
             foreach (ref readonly var hit in hits.ReadOnlyData)
             {
+                // Native all-hit queries can report terrain past the requested endpoint.
+                if (Vector3D.Dot(hit.Position - end, direction) > 0)
+                    continue;
                 if (hit.Body == sourcePhysics.DEntity &&
                     ReferenceEquals(sourcePhysics.TryGetEntityFromSubCollider(hit.SubCollider), source.Entity))
                     continue;
                 if (hit.Body == destinationPhysics.DEntity &&
                     ReferenceEquals(destinationPhysics.TryGetEntityFromSubCollider(hit.SubCollider), destination.Entity))
                     continue;
-                return false;
+                clear = false;
+                if (hit.Fraction < closest && double.IsFinite(hit.Fraction) &&
+                    double.IsFinite(hit.Position.X) && double.IsFinite(hit.Position.Y) && double.IsFinite(hit.Position.Z))
+                {
+                    closest = hit.Fraction;
+                    obstruction = hit;
+                }
             }
-            return true;
+            return clear;
         }
         finally
         {

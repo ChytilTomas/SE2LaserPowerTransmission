@@ -19,6 +19,8 @@ using Keen.VRage.Core.Game.Components;
 using Keen.VRage.Core.Game.Systems;
 using Keen.VRage.DCS.Accessors;
 using Keen.VRage.Physics.Data;
+using Keen.VRage.Physics.Queries;
+using Keen.VRage.Voxels.Components;
 using SE2Core;
 
 namespace SE2LaserPowerTransmission.Game;
@@ -34,6 +36,7 @@ internal static class WirelessLink
     private static int _rangeMetres = DefaultRangeMetres;
     private const int LongPathIntervalMs = 100;
     private static PathCheck? _pathCheck;
+    private static SweepQueryHit? _loggedObstruction;
 
     internal static void Declare(Feature feature)
     {
@@ -76,9 +79,15 @@ internal static class WirelessLink
             rxGrid.Entity.TryGet<OwnershipComponent>() is not { } rxOwner || !owner.Owner.Equals(rxOwner.Owner) ||
             HasConflictingOwner(tx, owner.Owner) || HasConflictingOwner(rx, owner.Owner))
         { Wait("endpoint grids need the same valid owner and no conflicting block owner"); return; }
-        if (txGrid.GetAllGridsInShip().Any(entity => !ReferenceEquals(entity, txGrid.Entity)) ||
-            rx.Entity.TryGet<MechanicalConveyorComponent>() is not null || !ValidTransmitter(tx, owner.Owner))
-        { Wait("transmitter construction or mechanical endpoint rejected; use inventory-free sorters"); return; }
+        foreach (var grid in txGrid.GetAllGridsInShip())
+        {
+            if (!ReferenceEquals(grid, txGrid.Entity))
+            { Wait($"transmitter grid {txGrid.DEntity} is attached to grid {grid.DEntity}"); return; }
+        }
+        if (rx.Entity.TryGet<MechanicalConveyorComponent>() is not null)
+        { Wait("LPT RX has a mechanical conveyor component"); return; }
+        if (TransmitterRejection(tx, owner.Owner) is { } rejection)
+        { Wait(rejection); return; }
         if (txGrid.Entity.TryGet<ConveyorSystemComponent>() is not { } txSystem ||
             rxGrid.Entity.TryGet<ConveyorSystemComponent>() is not { } rxSystem ||
             !TryNode(tx, txSystem, out int a) || !TryNode(rx, rxSystem, out int b))
@@ -89,9 +98,26 @@ internal static class WirelessLink
         var distance = (end - start).Length();
         if (!double.IsFinite(distance) || distance < 3 || distance > _rangeMetres)
         { Wait($"endpoint distance is outside 3–{_rangeMetres} m"); return; }
-        if (!CheckPath(server, tx, rx, txGrid, rxGrid, start, end, distance))
-        { Wait("line of sight obstructed or unavailable", retainPathCheck: true); return; }
+        if (!CheckPath(server, tx, rx, txGrid, rxGrid, start, end, distance, out var obstruction))
+        {
+            Wait(obstruction.HasValue ? "line of sight obstructed" : "line-of-sight query unavailable", retainPathCheck: true);
+            if (obstruction is { } hit)
+            {
+                LogObstruction(server, txGrid, rxGrid, start, end, hit);
+                if (hit.Position != start)
+                    LaserBeam.Publish(server.Scene, start, hit.Position, 0m, 0m, isObstruction: true);
+                else
+                    LaserBeam.Hide();
+            }
+            else
+            {
+                _loggedObstruction = null;
+                LaserBeam.Hide();
+            }
+            return;
+        }
 
+        _loggedObstruction = null;
         var wanted = new Edge(server, txSystem, a, rxSystem, b, tx.Entity, rx.Entity);
         if (_active is not null && _active != wanted)
             Disconnect("selected endpoint or conveyor node changed");
@@ -155,32 +181,61 @@ internal static class WirelessLink
     }
 
     private static bool CheckPath(Session server, FunctionalBlockComponent tx, FunctionalBlockComponent rx,
-        CubeGridComponent txGrid, CubeGridComponent rxGrid, Vector3D start, Vector3D end, double distance)
+        CubeGridComponent txGrid, CubeGridComponent rxGrid, Vector3D start, Vector3D end, double distance,
+        out SweepQueryHit? obstruction)
     {
         if (distance <= DefaultRangeMetres)
         {
             _pathCheck = null;
-            return BatteryTransfer.IsClear(server, tx, rx, txGrid, rxGrid, start, end);
+            return BatteryTransfer.IsClear(server, tx, rx, txGrid, rxGrid, start, end, out obstruction);
         }
 
         long now = Environment.TickCount64;
         if (_pathCheck is { } sample && ReferenceEquals(sample.Session, server) &&
             ReferenceEquals(sample.Tx, tx.Entity) && ReferenceEquals(sample.Rx, rx.Entity) &&
             sample.Start == start && sample.End == end && now < sample.NextSample)
+        {
+            obstruction = sample.Obstruction;
             return sample.Clear;
+        }
 
-        bool clear = BatteryTransfer.IsClear(server, tx, rx, txGrid, rxGrid, start, end);
-        _pathCheck = new PathCheck(server, tx.Entity, rx.Entity, start, end, now + LongPathIntervalMs, clear);
+        bool clear = BatteryTransfer.IsClear(server, tx, rx, txGrid, rxGrid, start, end, out obstruction);
+        _pathCheck = new PathCheck(server, tx.Entity, rx.Entity, start, end, now + LongPathIntervalMs, clear, obstruction);
         return clear;
     }
 
     private readonly record struct PathCheck(Session Session, Entity Tx, Entity Rx, Vector3D Start, Vector3D End,
-        long NextSample, bool Clear);
+        long NextSample, bool Clear, SweepQueryHit? Obstruction);
+
+    private static void LogObstruction(Session server, CubeGridComponent txGrid, CubeGridComponent rxGrid,
+        Vector3D start, Vector3D end, SweepQueryHit hit)
+    {
+        if (_loggedObstruction is { } previous && previous.Body == hit.Body &&
+            previous.SubCollider.Equals(hit.SubCollider) && (hit.Position - previous.Position).LengthSquared() < 0.0625)
+            return;
+
+        _loggedObstruction = hit;
+        var body = Entity.TryGetFromDataEntity(new DEntityContext(server.Scene, hit.Body));
+        var txPhysics = txGrid.Entity.TryGet<GridPhysicsComponent>();
+        var rxPhysics = rxGrid.Entity.TryGet<GridPhysicsComponent>();
+        var grid = hit.Body == txPhysics?.DEntity ? txPhysics : hit.Body == rxPhysics?.DEntity ? rxPhysics
+            : body?.TryGet<GridPhysicsComponent>();
+        var block = grid?.TryGetEntityFromSubCollider(hit.SubCollider);
+        var entity = block ?? body;
+        var blockDefinition = block?.FirstOrDefault<CubeBlockComponent>()?.Definition;
+        string type = blockDefinition is not null ? $"block {blockDefinition.UIData.Name} ({blockDefinition.Guid})"
+            : grid is not null ? "grid collider (block unresolved)"
+            : entity?.FirstOrDefault<VoxelStorageComponentBase>() is { } voxel ? voxel.GetType().Name
+            : entity is not null ? $"composition {entity.GetComposition().Guid}" : "unresolved physics body";
+        string position = FormattableString.Invariant($"({hit.Position.X:F3}, {hit.Position.Y:F3}, {hit.Position.Z:F3})");
+        Log.Write(FormattableString.Invariant(
+            $"Wireless obstruction: entity={entity?.DEntity}, type={type}, body={hit.Body}, subCollider={hit.SubCollider}, position={position}, from TX={(hit.Position - start).Length():F3} m, from RX={(hit.Position - end).Length():F3} m, ray length={(end - start).Length():F3} m, fraction={hit.Fraction:G9}, inside={hit.IsInsideHit()}."));
+    }
 
     private static bool HasConflictingOwner(FunctionalBlockComponent block, IdentityId owner) =>
         block.Entity.TryGet<OwnershipComponent>() is { } explicitOwner && !owner.Equals(explicitOwner.Owner);
 
-    private static bool ValidTransmitter(FunctionalBlockComponent tx, IdentityId owner)
+    private static string? TransmitterRejection(FunctionalBlockComponent tx, IdentityId owner)
     {
         var blocks = tx.Grid.CubeBlockStorage;
         int seen = 0;
@@ -189,39 +244,57 @@ internal static class WirelessLink
             if (block is null)
                 continue;
             seen++;
-            var entity = block.Entity;
-            if (entity.TryGet<OwnershipComponent>() is { } blockOwner && !owner.Equals(blockOwner.Owner))
-                return false;
-            if (entity.TryGet<MechanicalBlockComponent>() is not null ||
-                entity.TryGet<MechanicalConveyorComponent>() is not null)
-                return false;
-            var conveyor = entity.TryGet<ConveyorComponent>();
-            if (ReferenceEquals(block, tx))
+            if (!ReferenceEquals(block, tx))
             {
-                if (entity.TryGet<InventoryComponent>() is not null || conveyor?.ConveyorSubgraph is not { } graph ||
-                    graph.Nodes.Count != 1 || graph.Nodes[0].InventoryTags.Count != 0)
-                    return false;
+                if (TransmitterBlockRejection(block, owner) is { } rejection)
+                    return rejection;
                 continue;
             }
-            if (!AllowedTransmitterBlock(entity, owner))
-                return false;
+            var entity = block.Entity;
+            if (entity.TryGet<OwnershipComponent>() is { } blockOwner && !owner.Equals(blockOwner.Owner))
+                return "LPT TX block owner differs from the transmitter grid owner";
+            if (entity.TryGet<MechanicalBlockComponent>() is not null ||
+                entity.TryGet<MechanicalConveyorComponent>() is not null)
+                return "LPT TX has a mechanical component";
+            if (entity.TryGet<InventoryComponent>() is not null)
+                return "LPT TX exposes inventory";
+            var graph = entity.TryGet<ConveyorComponent>()?.ConveyorSubgraph;
+            if (graph is null)
+                return "LPT TX has no conveyor subgraph";
+            if (graph.Nodes.Count != 1)
+                return $"LPT TX has {graph.Nodes.Count} conveyor nodes; expected one";
+            if (graph.Nodes[0].InventoryTags.Count != 0)
+                return "LPT TX conveyor node has inventory tags";
         }
-        return seen == blocks.CubeBlockCount;
+        return seen == blocks.CubeBlockCount ? null
+            : $"transmitter grid block count mismatch: read {seen}, expected {blocks.CubeBlockCount}";
     }
 
-    private static bool AllowedTransmitterBlock(Entity entity, IdentityId owner)
+    private static string? TransmitterBlockRejection(CubeBlockComponent block, IdentityId owner)
     {
-        if (entity.TryGet<OwnershipComponent>() is { } blockOwner && !owner.Equals(blockOwner.Owner) ||
-            entity.TryGet<ConveyorComponent>() is not null ||
-            entity.TryGet<MechanicalBlockComponent>() is not null ||
+        var entity = block.Entity;
+        if (entity.TryGet<OwnershipComponent>() is { } blockOwner && !owner.Equals(blockOwner.Owner))
+            return Describe("block owner differs from the grid owner");
+        if (entity.TryGet<ConveyorComponent>() is not null)
+            return Describe("has a conveyor component");
+        if (entity.TryGet<MechanicalBlockComponent>() is not null ||
             entity.TryGet<MechanicalConveyorComponent>() is not null)
-            return false;
+            return Describe("has a mechanical component");
         if (entity.TryGet<ResourceContainerInventoryComponent>() is { } battery &&
             battery.ResourceType.Guid == new Guid("bcded093-f5c0-4997-af3a-a6fbd853ad66"))
-            return true;
-        return entity.TryGet<InventoryComponent>() is null &&
-            (entity.TryGet<ArmorBlockComponent>() is not null || entity.TryGet<SolarGeneratorComponent>() is not null ||
-             entity.TryGet<LightComponent>() is not null);
+            return null;
+        if (entity.TryGet<InventoryComponent>() is not null)
+            return Describe("exposes inventory outside an electricity battery");
+        if (entity.TryGet<ArmorBlockComponent>() is not null || entity.TryGet<SolarGeneratorComponent>() is not null ||
+            entity.TryGet<LightComponent>() is not null)
+            return null;
+        return Describe("block type is outside the transmitter construction rules");
+
+        string Describe(string reason)
+        {
+            var name = (block as FunctionalBlockComponent)?.DisplayName.RawText ?? block.GetType().Name;
+            return $"transmitter block '{name}' at {block.GetFirstOccupiedCell()}: {reason}";
+        }
     }
 
     private static bool TryNode(FunctionalBlockComponent block, ConveyorSystemComponent system, out int node)
@@ -248,10 +321,11 @@ internal static class WirelessLink
             return;
         foreach (var block in blocks.AddedBlocks)
         {
-            var entity = block.Entity;
             var owner = edge.Tx.Entity.TryGet<OwnershipComponent>();
-            if (owner is null || !AllowedTransmitterBlock(entity, owner.Owner))
-            { Disconnect($"transmitter construction introduced disallowed block {block.GetType().Name}"); return; }
+            if (owner is null)
+            { Disconnect("transmitter grid ownership unavailable during construction"); return; }
+            if (TransmitterBlockRejection(block, owner.Owner) is { } rejection)
+            { Disconnect(rejection); return; }
         }
     }
 
@@ -284,8 +358,11 @@ internal static class WirelessLink
     private static void Disconnect(string reason, bool retainPathCheck = false)
     {
         if (!retainPathCheck)
+        {
             _pathCheck = null;
-        LaserBeam.Hide();
+            _loggedObstruction = null;
+            LaserBeam.Hide();
+        }
         if (_active is not { } edge)
             return;
         bool removed = ConveyorSystemComponent.TryUnlinkConveyors(edge.Tx, edge.A, edge.Rx, edge.B);
