@@ -14,7 +14,8 @@
       "Dummies": {
         "$DeltaEncoded": true,
         "Keys": [
-          "9da1d032-7a6b-53a8-8d7a-fb0d800a3b5a"
+          "9da1d032-7a6b-53a8-8d7a-fb0d800a3b5a",
+          "ba4b709c-998c-4aeb-adb1-863c44a83ed8"
         ],
         "Changed": [
           {
@@ -33,7 +34,7 @@
                     "X": 0,
                     "Y": 1,
                     "Z": 0,
-                    "W": -4.371139e-08
+                    "W": -4.371139e-8
                   }
                 },
                 "EulerHint": {
@@ -48,6 +49,42 @@
                 "Z": 0.05
               },
               "Type": "29d45e5b-2ddf-4ba5-9031-885260550947",
+              "SupportingFracture": {
+                "Id": "Fracture_02"
+              }
+            }
+          },
+          {
+            "Kind": "Insert",
+            "Index": 1,
+            "Value": {
+              "Name": "TerminalRight",
+              "Transform": {
+                "Transform": {
+                  "Position": {
+                    "X": 1.987,
+                    "Y": 0.125,
+                    "Z": 1.165
+                  },
+                  "Orientation": {
+                    "X": 0,
+                    "Y": -0.70710677,
+                    "Z": 0,
+                    "W": 0.70710677
+                  }
+                },
+                "EulerHint": {
+                  "X": 0,
+                  "Y": -90,
+                  "Z": 0
+                }
+              },
+              "Scale": {
+                "X": 0.258,
+                "Y": 0.248,
+                "Z": 0.05
+              },
+              "Type": "b15d441f-88d0-4722-a377-7adfd75579e7",
               "SupportingFracture": {
                 "Id": "Fracture_02"
               }

@@ -9,6 +9,30 @@
       {
         "MaterialName": "PaintedMetalColorable",
         "MaterialReference": "be89c5c3-25ce-42e9-93f9-72ba32c3d8a7"
+      },
+      {
+        "MaterialName": "PaintedMetalDarker",
+        "MaterialReference": "cb933a73-bce4-4224-a7d8-c5083935dac8"
+      },
+      {
+        "MaterialName": "Chrome",
+        "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
+      },
+      {
+        "MaterialName": "PaintedMetalGrey",
+        "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
+      },
+      {
+        "MaterialName": "PaintedMetalYellow",
+        "MaterialReference": "d74fe97a-dbf1-4b0f-8e1b-90f6fa3b1b27"
+      },
+      {
+        "MaterialName": "Terminal",
+        "MaterialReference": "60363146-c219-42d4-ba67-eceb934647ce"
+      },
+      {
+        "MaterialName": "LaserPowerCollectorGold",
+        "MaterialReference": "52cd4ceb-b751-401d-a3a6-dd76696406cb"
       }
     ],
     "MaterialStateOverrides": [],
@@ -16,7 +40,13 @@
       {
         "AssetReference": "{G}48af2ad9-3fb8-5e8f-8752-657f6b5a9e2b",
         "UsedMaterials": [
-          "PaintedMetalColorable"
+          "PaintedMetalColorable",
+          "PaintedMetalDarker",
+          "Chrome",
+          "PaintedMetalGrey",
+          "PaintedMetalYellow",
+          "Terminal",
+          "LaserPowerCollectorGold"
         ],
         "Transformations": {
           "Translation": {

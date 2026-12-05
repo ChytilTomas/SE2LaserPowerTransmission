@@ -1,8 +1,9 @@
 # Export the native mod with the installed SDK, then deploy it beside the wireless plugin.
 # Use -ContentOnly after content edits to skip plugin-file deployment; this script never builds the plugin.
-param([switch]$ContentOnly)
+param([switch]$ContentOnly, [switch]$ReceiverOnly)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+if ($ReceiverOnly) { $ContentOnly = $true }
 $repo = $PSScriptRoot
 $name = 'SE2LaserPowerTransmission'
 $props = Join-Path $repo 'Game2Dir.local.props'
@@ -26,7 +27,9 @@ if (-not $ContentOnly) {
     New-Item -ItemType Directory -Force $deploy | Out-Null
     Get-ChildItem -LiteralPath $build -File | Where-Object { $_.Extension -in '.dll', '.pdb', '.json' } | Copy-Item -Destination $deploy -Force
 }
-foreach ($file in 'audio.json', 'beam.json', 'wireless.json') { Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $deploy -Force }
+if (-not $ReceiverOnly) {
+    foreach ($file in 'audio.json', 'beam.json', 'wireless.json') { Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $deploy -Force }
+}
 $stage = Join-Path $env:TEMP ("LPT-EndpointExport-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
 try {
@@ -60,11 +63,25 @@ try {
     Invoke-SdkExport (@($common) + @('--generateCaches', '--metadata'))
     $content = Join-Path $stage 'Content'
     if (-not (Test-Path -LiteralPath $content)) { throw 'SDK export completed without a Content folder.' }
-    New-Item -ItemType Directory -Force $deployMod | Out-Null
-    Copy-Item -LiteralPath $stagedProject -Destination $deployMod -Force
     $deployContent = Join-Path $deployMod 'Content'
-    if (Test-Path -LiteralPath $deployContent) { Remove-Item -LiteralPath $deployContent -Recurse -Force }
-    Copy-Item -LiteralPath $content -Destination $deployContent -Recurse -Force
+    if ($ReceiverOnly) {
+        # The SDK caches describe both blocks. Only install RX output and the refreshed shared caches.
+        if (-not (Test-Path -LiteralPath (Join-Path $deployContent 'TX') -PathType Container)) {
+            throw 'Deploy the full endpoint mod before using -ReceiverOnly.'
+        }
+        foreach ($file in 'contentcache.vrb', 'definitionsets.vrb') {
+            if (-not (Test-Path -LiteralPath (Join-Path $content $file) -PathType Leaf)) { throw "SDK cache missing: $file" }
+        }
+        Copy-Item -LiteralPath (Join-Path $content 'RX') -Destination $deployContent -Recurse -Force
+        foreach ($file in 'contentcache.vrb', 'definitionsets.vrb') {
+            Copy-Item -LiteralPath (Join-Path $content $file) -Destination $deployContent -Force
+        }
+    } else {
+        New-Item -ItemType Directory -Force $deployMod | Out-Null
+        Copy-Item -LiteralPath $stagedProject -Destination $deployMod -Force
+        if (Test-Path -LiteralPath $deployContent) { Remove-Item -LiteralPath $deployContent -Recurse -Force }
+        Copy-Item -LiteralPath $content -Destination $deployContent -Recurse -Force
+    }
 } finally {
     Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
 }
