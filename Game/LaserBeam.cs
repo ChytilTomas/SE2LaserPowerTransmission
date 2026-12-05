@@ -25,17 +25,15 @@ internal static class LaserBeam
     {
         var link = Volatile.Read(ref _active);
         bool visible = link is not null && Hooks.IsBeamClient(__instance.Entity.Scene, link.ServerScene);
-#if WIRELESS_LINK
-        WelderBeamParticles.Draw(visible ? link : null);
-#endif
         if (!visible || link is null)
             return;
 
         var delta = link.End - link.Start;
 #if WIRELESS_LINK
-        var style = WelderBeamParticles.Style;
-        var core = WelderBeamParticles.CoreColor;
-        var tint = WelderBeamParticles.ParticleColor;
+        CleanBeamSettings.Reload();
+        var style = CleanBeamSettings.Style;
+        var core = CleanBeamSettings.CoreColor;
+        var tint = CleanBeamSettings.Tint;
         var outer = new ColorSRGB(tint, 0.05f * style.CoreBrightness);
         var glow = new ColorSRGB(tint, 0.17f * style.CoreBrightness);
         var inner = new ColorSRGB(tint, 0.32f * style.CoreBrightness);
@@ -52,9 +50,9 @@ internal static class LaserBeam
         }
 
         // All layers share their endpoints, without separate white endpoint strokes.
-        __instance.DrawLine(start, outer, end, outer, 6.4f * style.CoreWidth);
-        __instance.DrawLine(start, glow, end, glow, 4.5f * style.CoreWidth);
-        __instance.DrawLine(start, inner, end, inner, 2.7f * style.CoreWidth);
+        __instance.DrawLine(start, outer, end, outer, style.GlowWidth);
+        __instance.DrawLine(start, glow, end, glow, 0.68f * style.GlowWidth);
+        __instance.DrawLine(start, inner, end, inner, Math.Max(style.CoreWidth, 0.38f * style.GlowWidth));
         __instance.DrawLine(start, core, end, core, style.CoreWidth);
 #else
         // The game builds a camera-facing ribbon. Looking exactly along it has no usable normal.
