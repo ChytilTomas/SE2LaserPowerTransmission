@@ -400,7 +400,7 @@ internal sealed class BatteryTransfer(Limits limits, FieldInfo? itemsConfigurati
         return !_connectedSystems.Contains(destinationSystem);
     }
 
-    private static bool IsClear(Session server, FunctionalBlockComponent source, FunctionalBlockComponent destination,
+    internal static bool IsClear(Session server, FunctionalBlockComponent source, FunctionalBlockComponent destination,
         CubeGridComponent sourceGrid, CubeGridComponent destinationGrid, Vector3D start, Vector3D end)
     {
         var physics = server.Get<IPhysics>();

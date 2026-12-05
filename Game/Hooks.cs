@@ -18,7 +18,7 @@ internal static class Hooks
 {
     private static PauseManager? _serverPause;
     private static Session? _clientSession;
-#if !NATIVE_CONSUMER_TRACE
+#if !NATIVE_CONSUMER_TRACE && !WIRELESS_LINK
     private static FieldInfo? _itemsConfiguration;
     private static BatteryTransfer? _transfer;
 #endif
@@ -27,6 +27,13 @@ internal static class Hooks
     {
 #if NATIVE_CONSUMER_TRACE
         Feature.Define("Native transmitter trace (ledger disabled)", NativeConsumerTrace.Declare);
+#else
+#if WIRELESS_LINK
+        var electrical = Feature.Define("Wireless native link", feature =>
+        {
+            WirelessLink.Declare(feature);
+            feature.Postfix(typeof(Scene), "Tick", typeof(Hooks), nameof(AfterSceneTick), args: [typeof(bool)]);
+        });
 #else
         var electrical = Feature.Define("Battery-to-battery transfer", feature =>
         {
@@ -40,6 +47,7 @@ internal static class Hooks
             _transfer = new BatteryTransfer(limits, _itemsConfiguration);
             feature.Postfix(typeof(Scene), "Tick", typeof(Hooks), nameof(AfterSceneTick), args: [typeof(bool)]);
         });
+#endif
         Feature.Define("Laser beam", feature =>
         {
             feature.Postfix(typeof(UI3DSessionComponent), "UpdateTransform", typeof(LaserBeam),
@@ -112,7 +120,11 @@ internal static class Hooks
         if (pause is not null && ReferenceEquals(__instance, pause.Scene) &&
             __instance.UserObject is Session server && !server.IsUnloading && __instance.IsCurrentThreadDCS())
         {
+#if WIRELESS_LINK
+            WirelessLink.Tick(server, pause.IsPaused);
+#else
             _transfer?.Tick(server, pause.IsPaused);
+#endif
         }
     }
 #endif

@@ -5,6 +5,7 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);checks/**</DefaultItemExcludes>
     <TargetFramework>net9.0</TargetFramework>
     <DefineConstants Condition="'$(NativeConsumerDiagnostic)' == 'true'">$(DefineConstants);NATIVE_CONSUMER_TRACE</DefineConstants>
+    <DefineConstants Condition="'$(WirelessLinkPrototype)' == 'true'">$(DefineConstants);WIRELESS_LINK</DefineConstants>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
