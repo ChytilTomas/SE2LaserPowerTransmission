@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Keen.VRage.DCS.Components;
 using Keen.Game2.Simulation.GameSystems.Ownership;
 using Keen.Game2.Simulation.GameSystems.Player;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids;
@@ -25,9 +27,22 @@ internal static class WirelessLink
     private static Edge? _active;
     private static bool _connecting;
     private static string? _status;
+    private static string? _lastDisconnect;
+    private const int DefaultRangeMetres = 100;
+    private const int MaximumRangeMetres = 50_000;
+    private static int _rangeMetres = DefaultRangeMetres;
 
     internal static void Declare(Feature feature)
     {
+        var path = Path.Combine(Path.GetDirectoryName(typeof(WirelessLink).Assembly.Location)!, "wireless.json");
+        if (File.Exists(path))
+        {
+            using var config = JsonDocument.Parse(File.ReadAllText(path));
+            _rangeMetres = config.RootElement.GetProperty("maxRangeMetres").GetInt32();
+            if (_rangeMetres is < 3 or > MaximumRangeMetres)
+                throw new InvalidOperationException("wireless.json maxRangeMetres must be between 3 and 50000.");
+        }
+        Log.Write($"Wireless maximum range: {_rangeMetres} m.");
         feature.Prefix(typeof(CubeGridComponent), "GridsConnectionChanged", typeof(WirelessLink), nameof(BeforeGridConnection));
         feature.Prefix(typeof(ConveyorSystemComponent), "OnBlocksChanged", typeof(WirelessLink), nameof(BeforeBlocksChanged));
         feature.Prefix(typeof(ConveyorSystemComponent), "LinkConveyors", typeof(WirelessLink), nameof(BeforeStockLink),
@@ -37,7 +52,11 @@ internal static class WirelessLink
     internal static void Tick(Session server, bool paused)
     {
         if (_active is { } previous && !ReferenceEquals(previous.Session, server))
+        {
             _active = null;
+            _lastDisconnect = "previous server session ended";
+            Log.Write($"Wireless graph link ended: {_lastDisconnect}.");
+        }
         if (paused) { Wait("simulation paused"); return; }
         if (!TryFind(server, out var tx, out var rx)) { Wait("need exactly one enabled functional LPT TX and LPT RX"); return; }
         if (tx.Grid is not { GridClosing: false } txGrid || rx.Grid is not { GridClosing: false } rxGrid ||
@@ -62,47 +81,48 @@ internal static class WirelessLink
         var start = txGrid.GetWorldTransform(tx.GetFirstOccupiedCell()).Position;
         var end = rxGrid.GetWorldTransform(rx.GetFirstOccupiedCell()).Position;
         var distance = (end - start).Length();
-        if (!double.IsFinite(distance) || distance is < 3 or > 100 ||
-            !BatteryTransfer.IsClear(server, tx, rx, txGrid, rxGrid, start, end))
-        {
-            Wait("path obstructed or outside 3–100 m");
-            return;
-        }
+        if (!double.IsFinite(distance) || distance < 3 || distance > _rangeMetres)
+        { Wait($"endpoint distance is outside 3–{_rangeMetres} m"); return; }
+        if (!BatteryTransfer.IsClear(server, tx, rx, txGrid, rxGrid, start, end))
+        { Wait("line of sight obstructed or unavailable"); return; }
 
-        var wanted = new Edge(server, txSystem, a, rxSystem, b);
+        var wanted = new Edge(server, txSystem, a, rxSystem, b, tx.Entity, rx.Entity);
+        if (_active is not null && _active != wanted)
+            Disconnect("selected endpoint or conveyor node changed");
         foreach (var link in txSystem.ConveyorGraph.Links)
         {
             if (_active != wanted || link.localNode != a || link.foreignNode != b ||
                 !ReferenceEquals(link.foreignSystem, rxSystem))
             {
-                Disconnect();
+                Wait("unexpected transmitter-side conveyor edge");
                 return;
             }
         }
         if (_active == wanted && (!ReferenceEquals(txSystem.ConveyorGraph.TryGetLinkedConveyorSystem(a), rxSystem) ||
             !ReferenceEquals(rxSystem.ConveyorGraph.TryGetLinkedConveyorSystem(b), txSystem)))
         {
-            Disconnect();
+            Wait("owned conveyor edge no longer points to both expected endpoints");
             return;
         }
         if (txSystem.ConveyorGraph.GetNode(a).InventoryDecoration.HasValue)
         {
-            Disconnect();
+            Wait("transmitter node exposes inventory");
             return;
         }
         if (_active != wanted)
         {
-            Disconnect();
             if (txSystem.GetConnectedSystems().Count != 1 || rxSystem.GetConnectedSystems().Contains(txSystem) ||
                 txSystem.ConveyorGraph.GetNode(a).LinkDecoration.HasValue ||
                 rxSystem.ConveyorGraph.GetNode(b).LinkDecoration.HasValue)
-                return;
+            { Wait("endpoint node already linked or grids already share stock conveyor connectivity"); return; }
             _connecting = true;
             try
             {
                 ConveyorSystemComponent.LinkConveyors(txSystem, a, rxSystem, b);
                 _active = wanted;
-                Log.Write("Wireless graph link connected.");
+                Log.Write(_lastDisconnect is null ? "Wireless graph link connected: eligible endpoints and clear path."
+                    : $"Wireless graph link reconnected: eligibility restored after {_lastDisconnect}.");
+                _lastDisconnect = null;
             }
             finally { _connecting = false; }
         }
@@ -146,7 +166,6 @@ internal static class WirelessLink
             if (entity.TryGet<MechanicalBlockComponent>() is not null ||
                 entity.TryGet<MechanicalConveyorComponent>() is not null)
                 return false;
-            var battery = entity.TryGet<ResourceContainerInventoryComponent>();
             var conveyor = entity.TryGet<ConveyorComponent>();
             if (ReferenceEquals(block, tx))
             {
@@ -155,16 +174,25 @@ internal static class WirelessLink
                     return false;
                 continue;
             }
-            if (conveyor is not null)
-                return false;
-            if (battery is not null && battery.ResourceType.Guid == new Guid("bcded093-f5c0-4997-af3a-a6fbd853ad66"))
-                continue;
-            if (entity.TryGet<InventoryComponent>() is not null ||
-                entity.TryGet<ArmorBlockComponent>() is null && entity.TryGet<SolarGeneratorComponent>() is null &&
-                entity.TryGet<LightComponent>() is null)
+            if (!AllowedTransmitterBlock(entity, owner))
                 return false;
         }
         return seen == blocks.CubeBlockCount;
+    }
+
+    private static bool AllowedTransmitterBlock(Entity entity, IdentityId owner)
+    {
+        if (entity.TryGet<OwnershipComponent>() is { } blockOwner && !owner.Equals(blockOwner.Owner) ||
+            entity.TryGet<ConveyorComponent>() is not null ||
+            entity.TryGet<MechanicalBlockComponent>() is not null ||
+            entity.TryGet<MechanicalConveyorComponent>() is not null)
+            return false;
+        if (entity.TryGet<ResourceContainerInventoryComponent>() is { } battery &&
+            battery.ResourceType.Guid == new Guid("bcded093-f5c0-4997-af3a-a6fbd853ad66"))
+            return true;
+        return entity.TryGet<InventoryComponent>() is null &&
+            (entity.TryGet<ArmorBlockComponent>() is not null || entity.TryGet<SolarGeneratorComponent>() is not null ||
+             entity.TryGet<LightComponent>() is not null);
     }
 
     private static bool TryNode(FunctionalBlockComponent block, ConveyorSystemComponent system, out int node)
@@ -174,45 +202,67 @@ internal static class WirelessLink
             system.ConveyorGraph.TryGetNodeIndex(conveyor.DEntity, 0, out node);
     }
 
-    private static void BeforeBlocksChanged(ConveyorSystemComponent __instance)
+    private static void BeforeBlocksChanged(ConveyorSystemComponent __instance, CubeGridComponent.BlocksChangedArgs blocks)
     {
-        if (_active is { } edge && (ReferenceEquals(edge.Tx, __instance) || ReferenceEquals(edge.Rx, __instance)))
-            Disconnect();
+        if (_active is not { } edge)
+            return;
+        bool transmitter = ReferenceEquals(edge.Tx, __instance);
+        if (!transmitter && !ReferenceEquals(edge.Rx, __instance))
+            return;
+
+        foreach (var block in blocks.RemovedBlocks)
+        {
+            if (ReferenceEquals(block.Entity, transmitter ? edge.TxBlock : edge.RxBlock))
+            { Disconnect(transmitter ? "transmitter endpoint removed" : "receiver endpoint removed"); return; }
+        }
+        if (!transmitter)
+            return;
+        foreach (var block in blocks.AddedBlocks)
+        {
+            var entity = block.Entity;
+            var owner = edge.Tx.Entity.TryGet<OwnershipComponent>();
+            if (owner is null || !AllowedTransmitterBlock(entity, owner.Owner))
+            { Disconnect($"transmitter construction introduced disallowed block {block.GetType().Name}"); return; }
+        }
     }
 
-    private static void BeforeGridConnection(CubeGridComponent gridThis, CubeGridComponent gridOther)
+    private static void BeforeGridConnection(CubeGridComponent gridThis, CubeGridComponent gridOther, bool connected)
     {
-        if (_active is { } edge && (ReferenceEquals(edge.Tx.Entity, gridThis.Entity) || ReferenceEquals(edge.Tx.Entity, gridOther.Entity)))
-            Disconnect();
+        if (connected && !ReferenceEquals(gridThis, gridOther) && _active is { } edge &&
+            (ReferenceEquals(edge.Tx.Entity, gridThis.Entity) || ReferenceEquals(edge.Tx.Entity, gridOther.Entity)))
+            Disconnect("stock grid attachment involves the transmitter");
     }
 
-    private static void BeforeStockLink(ConveyorSystemComponent systemFirst, ConveyorSystemComponent systemSecond)
+    private static void BeforeStockLink(ConveyorSystemComponent systemFirst, int nodeIdxFirst,
+        ConveyorSystemComponent systemSecond, int nodeIdxSecond)
     {
         if (!_connecting && _active is { } edge &&
             (ReferenceEquals(edge.Tx, systemFirst) || ReferenceEquals(edge.Tx, systemSecond) ||
-             ReferenceEquals(edge.Rx, systemFirst) || ReferenceEquals(edge.Rx, systemSecond)))
-            Disconnect();
+             ReferenceEquals(edge.Rx, systemFirst) && edge.B == nodeIdxFirst ||
+             ReferenceEquals(edge.Rx, systemSecond) && edge.B == nodeIdxSecond))
+            Disconnect("stock conveyor link involves the transmitter or the wireless receiver node");
     }
 
     private static void Wait(string reason)
     {
-        Disconnect();
+        Disconnect(reason);
         if (_status == reason)
             return;
         _status = reason;
         Log.Write($"Wireless link waiting: {reason}.");
     }
 
-    private static void Disconnect()
+    private static void Disconnect(string reason)
     {
         LaserBeam.Hide();
         if (_active is not { } edge)
             return;
-        ConveyorSystemComponent.TryUnlinkConveyors(edge.Tx, edge.A, edge.Rx, edge.B);
+        bool removed = ConveyorSystemComponent.TryUnlinkConveyors(edge.Tx, edge.A, edge.Rx, edge.B);
+        _lastDisconnect = reason;
         _active = null;
         LinkAudio.Stop();
-        Log.Write("Wireless graph link disconnected.");
+        Log.Write($"Wireless graph link disconnected: {reason}; native edge removed={removed}.");
     }
 
-    private sealed record Edge(Session Session, ConveyorSystemComponent Tx, int A, ConveyorSystemComponent Rx, int B);
+    private sealed record Edge(Session Session, ConveyorSystemComponent Tx, int A, ConveyorSystemComponent Rx, int B, Entity TxBlock, Entity RxBlock);
 }
