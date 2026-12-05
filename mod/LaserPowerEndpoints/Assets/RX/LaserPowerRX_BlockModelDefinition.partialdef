@@ -1,0 +1,66 @@
+{
+  "$Bundles": {
+    "Game2": "2.0.1.4744",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "2.0.1.4744"
+  },
+  "$Type": "VRage:Keen.VRage.ContentPipeline.Definitions.PartialDefinitionDiff",
+  "$Value": {
+    "BaseDefinition": "f104e970-bdcc-4a09-892d-8cc96e039998",
+    "PartialDefinitionKind": "Copy",
+    "Manipulator": {
+      "Guid": "a5822d18-3035-5af6-8fd0-d51b33cc62e4",
+      "Model": "{G}e5c20cee-670b-5242-9dd4-f536a904fd23",
+      "Dummies": {
+        "$DeltaEncoded": true,
+        "Keys": [
+          "9da1d032-7a6b-53a8-8d7a-fb0d800a3b5a"
+        ],
+        "Changed": [
+          {
+            "Kind": "Insert",
+            "Index": 0,
+            "Value": {
+              "Name": "ConveyorBack",
+              "Transform": {
+                "Transform": {
+                  "Position": {
+                    "X": 0.125,
+                    "Y": 0.125,
+                    "Z": 1.375
+                  },
+                  "Orientation": {
+                    "X": 0,
+                    "Y": 1,
+                    "Z": 0,
+                    "W": -4.371139e-08
+                  }
+                },
+                "EulerHint": {
+                  "X": 0,
+                  "Y": 180,
+                  "Z": 0
+                }
+              },
+              "Scale": {
+                "X": 1.5,
+                "Y": 1.5,
+                "Z": 0.05
+              },
+              "Type": "29d45e5b-2ddf-4ba5-9031-885260550947",
+              "SupportingFracture": {
+                "Id": "Fracture_02"
+              }
+            }
+          }
+        ],
+        "Removed": []
+      },
+      "FractureModel": "{G}998ed1a5-b3cd-5c76-93a0-cb53a91e7d70",
+      "DamagedModel": "{G}e5c20cee-670b-5242-9dd4-f536a904fd23",
+      "BuildProgressModels": []
+    },
+    "DefinitionType": "Game2:Keen.Game2.Simulation.WorldObjects.CubeBlocks.Models.BlockModelComponentDefinition",
+    "PriorityOverride": false
+  }
+}

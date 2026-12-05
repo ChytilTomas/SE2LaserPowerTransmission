@@ -1,0 +1,45 @@
+{
+  "$Bundles": {
+    "Game2": "4.0.0.3169",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.0.0.3169"
+  },
+  "$Type": "VRage:Keen.VRage.ContentPipeline.Metafiles.MetaData",
+  "$Value": {
+    "AssetID": "2872dd1b-bdc9-5f96-9f7c-d78c5f54c61d",
+    "InternalItems": [
+      {
+        "$Type": "VRage:Keen.VRage.ContentPipeline.Project.Structure.FileInfoMetaDataItem",
+        "FileHash": "Bg7wavzGaC4qgUPOabgogg=="
+      },
+      {
+        "$Type": "VRage:Keen.VRage.ContentPipeline.Project.Features.AssetProcessing.AssetProcessingMetaDataItem",
+        "ProcessorInfo": {
+          "Version": 40,
+          "Identifier": "P_MODEL"
+        },
+        "ContentFiles": {
+          "MainOutput": {
+            "FileHash": "LK9usInjzK5ClHFeBWmEuw==",
+            "FileName": "LaserPowerTX.vrm"
+          },
+          "AdditionalOutputs": []
+        },
+        "Problems": [],
+        "DependenciesHashes": [
+          {
+            "Guid": "604c5cb4-6c12-5271-8c9e-3b095f7fd07d",
+            "Hash": "RVA/c1F6UONwjrU66iIoAw=="
+          },
+          {
+            "Guid": "b303a18a-3b53-5ff8-ae92-5dca12734a65",
+            "Hash": "qghNpTQv/h1VeKcFLB8kXw=="
+          }
+        ],
+        "AssetHash": "Bg7wavzGaC4qgUPOabgogg==",
+        "OverrideDetachedState": false,
+        "IgnoredErrors": "None"
+      }
+    ]
+  }
+}

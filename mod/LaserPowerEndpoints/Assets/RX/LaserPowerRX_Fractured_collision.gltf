@@ -1,0 +1,84 @@
+{
+  "asset": {
+    "version": "2.0"
+  },
+  "extensionsUsed": [
+    "MSFT_collision_primitives",
+    "MSFT_rigid_bodies"
+  ],
+  "extensions": {
+    "MSFT_collision_primitives": {
+      "colliders": [
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "box": {
+            "size": [
+              2.5,
+              5,
+              2.5
+            ]
+          }
+        }
+      ]
+    },
+    "MSFT_rigid_bodies": {
+      "physicsMaterials": [
+        {
+          "staticFriction": 0.5,
+          "dynamicFriction": 0.5,
+          "restitution": 0
+        }
+      ]
+    }
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0,
+        1
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Fracture_01",
+      "extensions": {
+        "MSFT_rigid_bodies": {
+          "rigidBody": {
+            "inverseMass": 1
+          },
+          "collider": 0,
+          "physicsMaterial": 0
+        }
+      },
+      "translation": [
+        -1.25,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Fracture_02",
+      "extensions": {
+        "MSFT_rigid_bodies": {
+          "rigidBody": {
+            "inverseMass": 1
+          },
+          "collider": 0,
+          "physicsMaterial": 0
+        }
+      },
+      "translation": [
+        1.25,
+        0,
+        0
+      ]
+    }
+  ]
+}

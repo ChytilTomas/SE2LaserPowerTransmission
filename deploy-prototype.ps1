@@ -1,0 +1,54 @@
+# Export the native mod with the installed SDK, then deploy it beside the wireless plugin.
+# Use -ContentOnly after content edits to skip plugin-file deployment; this script never builds the plugin.
+param([switch]$ContentOnly)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$repo = $PSScriptRoot
+$name = 'SE2LaserPowerTransmission'
+$props = Join-Path $repo 'Game2Dir.local.props'
+if (-not (Test-Path -LiteralPath $props)) { throw 'Game2Dir.local.props is missing.' }
+$m = [regex]::Match((Get-Content -LiteralPath $props -Raw), '<Game2Dir>([^<]+)</Game2Dir>')
+if (-not $m.Success) { throw 'Game2Dir is missing from Game2Dir.local.props.' }
+$game2 = $m.Groups[1].Value
+$gameRoot = Split-Path $game2 -Parent
+$sdk = Join-Path (Split-Path $gameRoot -Parent) 'Space Engineers 2 - Mod SDK'
+$builder = Join-Path $sdk 'Editor\VRage.ContentPipeline.Builder.exe'
+$sourceProject = Join-Path $repo 'mod\LaserPowerEndpoints\LaserPowerEndpoints.vrgproj'
+$deploy = Join-Path $repo 'bin\WirelessOnePlate'
+$deployMod = Join-Path $deploy 'Mod'
+if (Get-Process SpaceEngineers2 -ErrorAction SilentlyContinue) { throw 'Close Space Engineers 2 before deploying.' }
+if (-not (Test-Path -LiteralPath $builder)) { throw "SDK exporter not found: $builder" }
+if (-not (Test-Path -LiteralPath $sourceProject)) { throw "Mod project not found: $sourceProject" }
+if (-not $ContentOnly) {
+    $build = Join-Path $repo 'bin\Build\WirelessOnePlate'
+    $plugin = Join-Path $build "$name.dll"
+    if (-not (Test-Path -LiteralPath $plugin)) { throw 'Run build-prototype.ps1 before deployment.' }
+    New-Item -ItemType Directory -Force $deploy | Out-Null
+    Get-ChildItem -LiteralPath $build -File | Where-Object { $_.Extension -in '.dll', '.pdb', '.json' } | Copy-Item -Destination $deploy -Force
+}
+foreach ($file in 'audio.json', 'beam.json', 'wireless.json') { Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $deploy -Force }
+$stage = Join-Path $env:TEMP ("LPT-EndpointExport-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $stage | Out-Null
+try {
+    Copy-Item -Path (Join-Path (Split-Path $sourceProject -Parent) '*') -Destination $stage -Recurse -Force
+    $stagedProject = Join-Path $stage 'LaserPowerEndpoints.vrgproj'
+    $common = @('--project', $stagedProject, '--globalProjectDirs', (Join-Path $sdk 'GameData'), '--globalAssemblyDirs', (Join-Path $sdk 'Editor'))
+    function Invoke-SdkExport([string[]]$arguments) {
+        $result = & $builder @arguments 2>&1
+        if ($LASTEXITCODE -ne 0) { $result | ForEach-Object { Write-Host $_ }; throw 'SDK content export failed.' }
+    }
+    Invoke-SdkExport $common
+    Invoke-SdkExport (@($common) + @('--generateCaches', '--metadata'))
+    $content = Join-Path $stage 'Content'
+    if (-not (Test-Path -LiteralPath $content)) { throw 'SDK export completed without a Content folder.' }
+    New-Item -ItemType Directory -Force $deployMod | Out-Null
+    Copy-Item -LiteralPath $stagedProject -Destination $deployMod -Force
+    $deployContent = Join-Path $deployMod 'Content'
+    if (Test-Path -LiteralPath $deployContent) { Remove-Item -LiteralPath $deployContent -Recurse -Force }
+    Copy-Item -LiteralPath $content -Destination $deployContent -Recurse -Force
+} finally {
+    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+}
+Write-Host "Deployed mod: $deployMod"
+if ($ContentOnly) { Write-Host 'Plugin build and copy skipped.' }
+

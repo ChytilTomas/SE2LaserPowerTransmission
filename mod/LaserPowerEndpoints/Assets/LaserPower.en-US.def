@@ -1,0 +1,20 @@
+{
+  "$Bundles": {
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.0.0.505"
+  },
+  "$Type": "VRage:Keen.VRage.Library.Localization.CultureInfoAssetDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "649598e9-1600-5e63-ba31-5b7838b3e7b1",
+    "CultureId": "f59b9226-51d4-4fe7-9479-dfd24c60a387",
+    "Resources": [
+      {
+        "Key": "d36e0241-e912-5a09-bcba-fcd7ca554716",
+        "Value": {
+          "ContentId": "LaserPowerEndpoints",
+          "Asset": "{G}f1dfe7fa-7137-55d0-95b7-e8744d4e7f07"
+        }
+      }
+    ]
+  }
+}

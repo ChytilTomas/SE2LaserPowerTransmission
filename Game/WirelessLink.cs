@@ -16,6 +16,7 @@ using Keen.Game2.Simulation.WorldObjects.CubeGrids.ResourceDistribution.Conveyor
 using Keen.Game2.Simulation.WorldObjects.Items;
 using Keen.Game2.Simulation.WorldObjects.Shared.Visuals.Lights;
 using Keen.VRage.Core.Game.Components;
+using Keen.VRage.Core.Game.Data;
 using Keen.VRage.Core.Game.Systems;
 using Keen.VRage.DCS.Accessors;
 using Keen.VRage.Physics.Data;
@@ -27,6 +28,8 @@ namespace SE2LaserPowerTransmission.Game;
 
 internal static class WirelessLink
 {
+    private static readonly Guid TransmitterDefinition = new("edf520bd-291f-536a-97f2-e3c45d32de24");
+    private static readonly Guid ReceiverDefinition = new("0ddc9465-7f9d-5805-9d07-634fb630aba8");
     private static Edge? _active;
     private static bool _connecting;
     private static string? _status;
@@ -49,10 +52,18 @@ internal static class WirelessLink
                 throw new InvalidOperationException("wireless.json maxRangeMetres must be between 3 and 50000.");
         }
         Log.Write($"Wireless maximum range: {_rangeMetres} m.");
+        feature.Prefix(typeof(CubeBlockDefinition), "ComputeRecipeAmounts", typeof(WirelessLink),
+            nameof(BeforeRecipeAmounts), args: [typeof(float)]);
         feature.Prefix(typeof(CubeGridComponent), "GridsConnectionChanged", typeof(WirelessLink), nameof(BeforeGridConnection));
         feature.Prefix(typeof(ConveyorSystemComponent), "OnBlocksChanged", typeof(WirelessLink), nameof(BeforeBlocksChanged));
         feature.Prefix(typeof(ConveyorSystemComponent), "LinkConveyors", typeof(WirelessLink), nameof(BeforeStockLink),
             args: [typeof(ConveyorSystemComponent), typeof(int), typeof(ConveyorSystemComponent), typeof(int)]);
+    }
+
+    private static void BeforeRecipeAmounts(CubeBlockDefinition __instance, ref float mass)
+    {
+        if (__instance.Recipe.Guid == new Guid("cc05e15b-91a9-4ad0-801d-affb89d46937"))
+            mass = (float)__instance.Recipe.CriticalItems.AsReadOnlySpan()[0].Item.MassPerUnit;
     }
 
     internal static void Tick(Session server, bool paused)
@@ -64,7 +75,7 @@ internal static class WirelessLink
             Log.Write($"Wireless graph link ended: {_lastDisconnect}.");
         }
         if (paused) { Wait("simulation paused"); return; }
-        if (!TryFind(server, out var tx, out var rx)) { Wait("need exactly one LPT TX and LPT RX"); return; }
+        if (!TryFind(server, out var tx, out var rx)) { Wait("need one transmitter and one receiver (dedicated blocks or named LPT TX/LPT RX sorters)"); return; }
         if (!tx.Enabled) { Wait("LPT TX switched off"); return; }
         if (!rx.Enabled) { Wait("LPT RX switched off"); return; }
         if (!tx.Functional || !rx.Functional) { Wait("an endpoint is incomplete or damaged"); return; }
@@ -93,8 +104,8 @@ internal static class WirelessLink
             !TryNode(tx, txSystem, out int a) || !TryNode(rx, rxSystem, out int b))
         { Wait("an endpoint has no registered conveyor node"); return; }
 
-        var start = txGrid.GetWorldTransform(tx.GetFirstOccupiedCell()).Position;
-        var end = rxGrid.GetWorldTransform(rx.GetFirstOccupiedCell()).Position;
+        var start = EndpointPosition(tx, TransmitterDefinition);
+        var end = EndpointPosition(rx, ReceiverDefinition);
         var distance = (end - start).Length();
         if (!double.IsFinite(distance) || distance < 3 || distance > _rangeMetres)
         { Wait($"endpoint distance is outside 3–{_rangeMetres} m"); return; }
@@ -163,20 +174,44 @@ internal static class WirelessLink
         LaserBeam.Publish(server.Scene, start, end, 1m, 1m);
     }
 
+    private static Vector3D EndpointPosition(PowerableBlockComponent block, Guid dedicatedDefinition) =>
+        block.Definition.Guid == dedicatedDefinition ? block.Data.GetWorldTransform().Position
+            : block.Grid.GetWorldTransform(block.GetFirstOccupiedCell()).Position;
+
     private static bool TryFind(Session server, out PowerableBlockComponent tx, out PowerableBlockComponent rx)
     {
         tx = rx = null!;
+        PowerableBlockComponent? legacyTx = null, legacyRx = null;
+        int legacyTxCount = 0, legacyRxCount = 0;
         foreach (var entity in server.GetEntitiesOfType<ConveyorComponent>())
         {
             if (entity.TryGet<FunctionalBlockComponent>() is not PowerableBlockComponent block)
                 continue;
-            switch (block.DisplayName.RawText)
+            if (block.Definition.Guid == TransmitterDefinition)
             {
-                case "LPT TX" when tx is null: tx = block; break;
-                case "LPT RX" when rx is null: rx = block; break;
-                case "LPT TX" or "LPT RX": return false;
+                if (tx is not null)
+                    return false;
+                tx = block;
+            }
+            else if (block.Definition.Guid == ReceiverDefinition)
+            {
+                if (rx is not null)
+                    return false;
+                rx = block;
+            }
+            else if (block.DisplayName.RawText == "LPT TX")
+            {
+                legacyTx = block;
+                legacyTxCount++;
+            }
+            else if (block.DisplayName.RawText == "LPT RX")
+            {
+                legacyRx = block;
+                legacyRxCount++;
             }
         }
+        tx ??= legacyTxCount == 1 ? legacyTx! : null!;
+        rx ??= legacyRxCount == 1 ? legacyRx! : null!;
         return tx is not null && rx is not null;
     }
 
@@ -256,7 +291,7 @@ internal static class WirelessLink
             if (entity.TryGet<MechanicalBlockComponent>() is not null ||
                 entity.TryGet<MechanicalConveyorComponent>() is not null)
                 return "LPT TX has a mechanical component";
-            if (entity.TryGet<InventoryComponent>() is not null)
+            if (entity.FirstOrDefault<InventoryComponent>() is not null)
                 return "LPT TX exposes inventory";
             var graph = entity.TryGet<ConveyorComponent>()?.ConveyorSubgraph;
             if (graph is null)
@@ -283,7 +318,7 @@ internal static class WirelessLink
         if (entity.TryGet<ResourceContainerInventoryComponent>() is { } battery &&
             battery.ResourceType.Guid == new Guid("bcded093-f5c0-4997-af3a-a6fbd853ad66"))
             return null;
-        if (entity.TryGet<InventoryComponent>() is not null)
+        if (entity.FirstOrDefault<InventoryComponent>() is not null)
             return Describe("exposes inventory outside an electricity battery");
         if (entity.TryGet<ArmorBlockComponent>() is not null || entity.TryGet<SolarGeneratorComponent>() is not null ||
             entity.TryGet<LightComponent>() is not null)

@@ -1,0 +1,24 @@
+{
+  "$Bundles": {
+    "Game2": "2.0.1.2229",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "2.0.1.2229"
+  },
+  "$Type": "VRage:Keen.VRage.ContentPipeline.Definitions.PartialDefinitionDiff",
+  "$Value": {
+    "BaseDefinition": "4469f6ba-a56d-4a90-a524-ea7bad67e978",
+    "PartialDefinitionKind": "Copy",
+    "Manipulator": {
+      "Guid": "edf520bd-291f-536a-97f2-e3c45d32de24",
+      "UIData": {
+        "Name": "LPT_Transmitter",
+        "Icon": "{G}ba365f72-54de-4ba7-991b-d64c7a833521"
+      },
+      "PlacerDefinition": "51924c28-667d-475c-8240-b816be11cf97",
+      "Recipe": "cc05e15b-91a9-4ad0-801d-affb89d46937",
+      "BlockKind": "b9c765c6-b732-502d-ac75-3bd8cbd3115c"
+    },
+    "DefinitionType": "Game2:Keen.Game2.Simulation.WorldObjects.CubeBlocks.PowerableBlockDefinition",
+    "PriorityOverride": false
+  }
+}

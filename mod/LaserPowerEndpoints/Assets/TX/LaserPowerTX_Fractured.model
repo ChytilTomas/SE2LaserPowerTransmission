@@ -1,0 +1,61 @@
+{
+  "$Bundles": {
+    "System.Runtime": "1.0.0.0",
+    "VRage": "2.0.1.4511"
+  },
+  "$Type": "VRage:Keen.VRage.ContentPipeline.Models.ModelAssetData",
+  "$Value": {
+    "MaterialAssignments": [
+      {
+        "MaterialName": "PaintedMetalColorable",
+        "MaterialReference": "be89c5c3-25ce-42e9-93f9-72ba32c3d8a7"
+      }
+    ],
+    "MaterialStateOverrides": [],
+    "GeometryAssets": [
+      {
+        "AssetReference": "{G}0d53acbb-3679-5f07-9f14-de754dfe7655",
+        "UsedMaterials": [
+          "PaintedMetalColorable"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0.125,
+            "Y": 0.125,
+            "Z": 0.125
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      }
+    ],
+    "SnapToGrid": false,
+    "SuggestedModelSize": {
+      "X": 5,
+      "Y": 5,
+      "Z": 5
+    },
+    "CollisionShapesAsset": {
+      "AssetReference": "{G}64b2c267-f952-5235-90ee-0a043a3fda90",
+      "GroupsByFracture": [
+        {
+          "FractureId": "Fracture_01",
+          "ModelGroups": [
+            "Fracture_01"
+          ]
+        },
+        {
+          "FractureId": "Fracture_02",
+          "ModelGroups": [
+            "Fracture_02"
+          ]
+        }
+      ],
+      "GeneratePreciseCollider": true
+    }
+  }
+}

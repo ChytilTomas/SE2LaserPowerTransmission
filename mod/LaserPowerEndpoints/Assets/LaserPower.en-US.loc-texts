@@ -1,0 +1,7 @@
+{
+  "LPT_Transmitter": "Laser Power Transmitter",
+  "LPT_Receiver": "Laser Power Receiver",
+  "LPT_Category": "Laser Power",
+  "LPT_TransmitterDesc": "Sends power to a laser power receiver.",
+  "LPT_ReceiverDesc": "Receives power from a laser power transmitter."
+}

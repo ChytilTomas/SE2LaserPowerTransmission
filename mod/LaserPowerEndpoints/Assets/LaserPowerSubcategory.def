@@ -1,0 +1,20 @@
+{
+  "$Bundles": {
+    "Game2": "2.0.1.1811",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "2.0.1.1811"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.StreamedUI.Categories.SubcategoryDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "407017d5-ca63-52d8-879c-c3091865a79c",
+    "Name": "LPT_Category",
+    "Tooltip": "LPT_Category",
+    "Order": 100,
+    "Categories": [
+      {
+        "Key": "f83bab55-e14a-5302-9ee5-c6ccd95aea12",
+        "Value": "6ac1deec-f4ba-44e3-ad6b-fb0edfcb5666"
+      }
+    ]
+  }
+}

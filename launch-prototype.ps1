@@ -1,0 +1,22 @@
+# Launch SE2 through Steam with the deployed plugin and native mod project.
+param([switch]$EmptyWorld)
+$ErrorActionPreference = 'Stop'
+$repo = $PSScriptRoot
+$props = Join-Path $repo 'Game2Dir.local.props'
+if (-not (Test-Path -LiteralPath $props)) { throw 'Game2Dir.local.props is missing.' }
+$m = [regex]::Match((Get-Content -LiteralPath $props -Raw), '<Game2Dir>([^<]+)</Game2Dir>')
+if (-not $m.Success) { throw 'Game2Dir is missing from Game2Dir.local.props.' }
+$game2 = $m.Groups[1].Value
+$gameRoot = Split-Path $game2 -Parent
+$steamRoot = Split-Path (Split-Path (Split-Path $gameRoot -Parent) -Parent)
+$steam = Join-Path $steamRoot 'steam.exe'
+$vanilla = Join-Path $gameRoot 'GameData\Vanilla\Vanilla.vrgproj'
+$deploy = Join-Path $repo 'bin\WirelessOnePlate'
+$plugin = Join-Path $deploy 'SE2LaserPowerTransmission.dll'
+$mod = Join-Path $deploy 'Mod\LaserPowerEndpoints.vrgproj'
+if (Get-Process SpaceEngineers2 -ErrorAction SilentlyContinue) { throw 'Space Engineers 2 is already running.' }
+foreach ($path in @($steam, $vanilla, $plugin, $mod)) { if (-not (Test-Path -LiteralPath $path)) { throw "Required launch file not found: $path" } }
+$arguments = '-applaunch 1133870 "-plugins:{0}" "-projectPaths:{1};{2}"' -f $plugin, $vanilla, $mod
+if ($EmptyWorld) { $arguments += ' -startContent:EmptyWorld' }
+Start-Process -FilePath $steam -WindowStyle Hidden -ArgumentList $arguments
+Write-Host 'Launched SE2 with the wireless plugin and endpoint mod.'

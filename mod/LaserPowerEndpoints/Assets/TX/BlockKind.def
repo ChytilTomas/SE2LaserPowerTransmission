@@ -1,0 +1,20 @@
+{
+  "$Bundles": {
+    "Game2": "2.0.1.2878",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "2.0.1.2878"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.StreamedUI.Categories.BlockKindDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "b9c765c6-b732-502d-ac75-3bd8cbd3115c",
+    "Name": "LPT_Transmitter",
+    "Description": "LPT_TransmitterDesc",
+    "OrderingPriority": 0,
+    "BlockGroups": [
+      {
+        "Key": "13c1a8e5-643f-5e47-a4e5-89b0e8a8f457",
+        "Value": "7f07907f-d3fe-5af9-bf96-e65ad55b8f0f"
+      }
+    ]
+  }
+}
