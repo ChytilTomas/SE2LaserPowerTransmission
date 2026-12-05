@@ -36,9 +36,9 @@ internal static class LaserBeam
         var style = WelderBeamParticles.Style;
         var core = WelderBeamParticles.CoreColor;
         var tint = WelderBeamParticles.ParticleColor;
-        var outer = new ColorSRGB(tint.R, tint.G, tint.B, 0.05f * style.CoreBrightness);
-        var glow = new ColorSRGB(tint.R, tint.G, tint.B, 0.17f * style.CoreBrightness);
-        var inner = new ColorSRGB(tint.R, tint.G, tint.B, 0.32f * style.CoreBrightness);
+        var outer = new ColorSRGB(tint, 0.05f * style.CoreBrightness);
+        var glow = new ColorSRGB(tint, 0.17f * style.CoreBrightness);
+        var inner = new ColorSRGB(tint, 0.32f * style.CoreBrightness);
         var start = link.Start;
         var end = link.End;
         if (Vector3D.Cross(delta, (start + end) * 0.5 - __instance.CameraTransform).LengthSquared() < 1e-10)

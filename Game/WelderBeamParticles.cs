@@ -26,6 +26,7 @@ internal static class WelderBeamParticles
     private static MethodInfo? _finishDefinition;
     private static ParticleEffectDefinition? _definition;
     private static ParticleEffectDefinition? _filament;
+    private static Quaternion _filamentLocalRotation;
     private static readonly List<(RootEntity Root, ParticleEffectEntity Effect)> Visuals = new(MaximumSegments * 3);
     private static LaserBeam.Link? _shown;
     private static bool _failed;
@@ -120,26 +121,30 @@ internal static class WelderBeamParticles
             _definition ??= CreateDefinition(MiddleRay, WirelessRay);
             _filament ??= CreateDefinition(StockFilament, WirelessFilament);
             var delta = link.End - link.Start;
-            float length = (float)delta.Length();
-            if (!float.IsFinite(length) || length <= 0f)
+            double length = delta.Length();
+            if (!double.IsFinite(length) || length <= 0)
                 return;
-            var direction = (Vector3)(delta / length);
-            int count = Math.Clamp((int)MathF.Ceiling(length / TargetSegmentMetres), 1, MaximumSegments);
-            float step = length / count;
-            float overlap = step * 0.12f;
-            float inset = Math.Min(0.06f, length * 0.01f);
+            var axis = delta / length;
+            var direction = Vector3.Normalize((Vector3)axis);
+            var forward = BeamFrame(direction);
+            var backward = BeamFrame(-direction);
+            // Undo the built-in local quad rotation. All filaments share the same world frame.
+            var filament = forward * Quaternion.Conjugate(_filamentLocalRotation);
+            int count = Math.Clamp((int)Math.Ceiling(length / TargetSegmentMetres), 1, MaximumSegments);
+            double inset = Math.Min(0.06, length * 0.01);
+            double step = (length - 2 * inset) / count;
             for (int i = 0; i < count; i++)
             {
-                float start = Math.Max(inset, i * step - overlap);
-                float end = Math.Min(length - inset, (i + 1) * step + overlap);
-                float span = end - start;
-                SpawnRay(link.Start + (Vector3D)direction * start, direction, span, _definition);
-                SpawnRay(link.Start + (Vector3D)direction * end, -direction, span, _definition);
-                SpawnFilament(link.Start + (Vector3D)direction * ((start + end) * 0.5f),
-                    direction, span, i, _filament);
+                double start = inset + i * step;
+                double end = inset + (i + 1) * step;
+                // The two native rays overlap within each section. Sections meet at
+                // one boundary so adjacent sections never double the glow there.
+                SpawnRay(link.Start + axis * start, forward, (float)step, _definition);
+                SpawnRay(link.Start + axis * end, backward, (float)step, _definition);
+                SpawnFilament(link.Start + axis * ((start + end) * 0.5), filament, (float)step, _filament);
             }
             _shown = link;
-            Log.Write($"Wireless beam started {count} overlapping welder sections ({Visuals.Count} emitters).");
+            Log.Write($"Wireless beam started {count} aligned welder sections ({Visuals.Count} emitters).");
         }
         catch (Exception ex)
         {
@@ -154,6 +159,14 @@ internal static class WelderBeamParticles
         if (!Singleton<DefinitionManager>.Instance.TryGetDefinition<ParticleEffectDefinition>(StockWeld, out var stock))
             throw new InvalidOperationException("Stock welder visual definition is unavailable.");
         var ray = stock.ParticleEmitters.Single(emitter => emitter.Definition.Guid == stockEmitter);
+        if (stockEmitter == StockFilament)
+        {
+            // Match the native shader's row-vector Rx * Rz * Ry order.
+            var angle = ray.Definition.EmissionParameters.RotationAngle * (MathF.PI / 180f);
+            _filamentLocalRotation = Quaternion.CreateFromAxisAngle(Vector3.Up, angle.Y) *
+                Quaternion.CreateFromAxisAngle(Vector3.Backward, angle.Z) *
+                Quaternion.CreateFromAxisAngle(Vector3.Right, angle.X);
+        }
         ray.Parameters.GlobalScaleFactor = 1f;
         var builder = new ParticleEffectDefinitionObjectBuilder
         {
@@ -170,26 +183,40 @@ internal static class WelderBeamParticles
         return definition;
     }
 
-    private static void SpawnRay(Vector3D start, Vector3 direction, float length, ParticleEffectDefinition definition)
+    private static Quaternion BeamFrame(Vector3 axis)
     {
-        // The middle ray starts at local -10 X and extrudes up to 40 units along +X.
-        float scale = 0.035f * Style.ParticleWidth;
-        var orientation = Quaternion.CreateFromTwoVectors(Vector3.Right, direction);
-        var transform = new WorldTransform(start + (Vector3D)direction * (10f * scale), orientation);
-        Spawn(transform, definition, scale, Math.Min(60_000f, length / (40f * scale)), 1f);
+        var reference = MathF.Abs(Vector3.Dot(axis, Vector3.Up)) < 0.95f ? Vector3.Up : Vector3.Backward;
+        var forward = Vector3.Normalize(Vector3.Cross(reference, axis));
+        var up = Vector3.Cross(axis, forward);
+        return Quaternion.CreateFromOrthonormalBasis(forward, up, axis);
     }
 
-    private static void SpawnFilament(Vector3D midpoint, Vector3 direction, float length, int section,
+    private static void SpawnRay(Vector3D start, Quaternion orientation, float length, ParticleEffectDefinition definition)
+    {
+        // The middle ray starts at local -10 X and extrudes up to 40 units along +X.
+        // Match GPU half precision before undoing the origin offset.
+        float scale = (float)(Half)(0.035f * Style.ParticleWidth);
+        float aspect = FloorHalf(Math.Min(60_000f, length / (40f * scale)));
+        var offset = orientation * new Vector3(-10f * scale, 0f, 0f);
+        Spawn(new WorldTransform(start - (Vector3D)offset, orientation), definition, scale, aspect, 1f);
+    }
+
+    private static void SpawnFilament(Vector3D midpoint, Quaternion orientation, float length,
         ParticleEffectDefinition definition)
     {
-        // The stock four-frame Ray01 is a local quad. Keep it inside the section and
-        // alternate its roll so adjacent filaments are visible from different angles.
-        float scale = length * 0.76f / 20f;
-        var alignment = Quaternion.CreateFromTwoVectors(Vector3.Right, direction);
-        var orientation = Quaternion.CreateFromAxisAngle(direction, (section % 3) * MathF.PI / 3f) * alignment;
+        // After cancelling its tilt the stock quad's long axis is local X.
+        // Keep its full 20-unit length strictly inside its section.
+        float scale = FloorHalf(length * 0.98f / 20f);
         var offset = orientation * (new Vector3(8f, 2f, -1.5f) * scale);
         var transform = new WorldTransform(midpoint - (Vector3D)offset, orientation);
         Spawn(transform, definition, scale, (0.14f * Style.ParticleWidth) / scale, Style.ParticleAnimationSpeed);
+    }
+
+    private static float FloorHalf(float value)
+    {
+        var packed = (Half)value;
+        return (float)packed <= value ? (float)packed
+            : (float)BitConverter.UInt16BitsToHalf((ushort)(BitConverter.HalfToUInt16Bits(packed) - 1));
     }
 
     private static void Spawn(WorldTransform transform, ParticleEffectDefinition definition,
