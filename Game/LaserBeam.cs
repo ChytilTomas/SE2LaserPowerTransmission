@@ -35,29 +35,27 @@ internal static class LaserBeam
 #if WIRELESS_LINK
         var style = WelderBeamParticles.Style;
         var core = WelderBeamParticles.CoreColor;
-        var halo = new ColorSRGB(core.R, core.G, core.B, 0.14f * style.CoreBrightness);
-        if (Vector3D.Cross(delta, (link.Start + link.End) * 0.5 - __instance.CameraTransform).LengthSquared() < 1e-10)
+        var tint = WelderBeamParticles.ParticleColor;
+        var outer = new ColorSRGB(tint.R, tint.G, tint.B, 0.05f * style.CoreBrightness);
+        var glow = new ColorSRGB(tint.R, tint.G, tint.B, 0.17f * style.CoreBrightness);
+        var inner = new ColorSRGB(tint.R, tint.G, tint.B, 0.32f * style.CoreBrightness);
+        var start = link.Start;
+        var end = link.End;
+        if (Vector3D.Cross(delta, (start + end) * 0.5 - __instance.CameraTransform).LengthSquared() < 1e-10)
         {
-            // End-on, draw a short cross section so the core remains visible.
             var axis = Math.Abs(delta.X) < 0.9 * delta.Length() ? Vector3D.Right : Vector3D.Up;
-            var cross = Vector3D.Normalize(Vector3D.Cross(delta, axis)) * (0.025 * style.CoreWidth);
-            var position = (link.Start - __instance.CameraTransform).LengthSquared() <
-                (link.End - __instance.CameraTransform).LengthSquared() ? link.Start : link.End;
-            __instance.DrawLine(position - cross, halo, position + cross, halo, 3f * style.CoreWidth);
-            __instance.DrawLine(position - cross, core, position + cross, core, style.CoreWidth);
-            return;
+            var cross = Vector3D.Normalize(Vector3D.Cross(delta, axis)) * 0.07;
+            var position = (start - __instance.CameraTransform).LengthSquared() <
+                (end - __instance.CameraTransform).LengthSquared() ? start : end;
+            start = position - cross;
+            end = position + cross;
         }
 
-        __instance.DrawLine(link.Start, halo, link.End, halo, 2.3f * style.CoreWidth);
-        __instance.DrawLine(link.Start, core, link.End, core, style.CoreWidth);
-        if (style.EndpointGlow)
-        {
-            var fade = new ColorSRGB(core.R, core.G, core.B, 0f);
-            var glow = new ColorSRGB(core.R, core.G, core.B, 0.24f * style.CoreBrightness);
-            var inset = delta / delta.Length() * 0.28;
-            __instance.DrawLine(link.Start, glow, link.Start + inset, fade, 6f * style.CoreWidth);
-            __instance.DrawLine(link.End - inset, fade, link.End, glow, 6f * style.CoreWidth);
-        }
+        // All layers share their endpoints, without separate white endpoint strokes.
+        __instance.DrawLine(start, outer, end, outer, 6.4f * style.CoreWidth);
+        __instance.DrawLine(start, glow, end, glow, 4.5f * style.CoreWidth);
+        __instance.DrawLine(start, inner, end, inner, 2.7f * style.CoreWidth);
+        __instance.DrawLine(start, core, end, core, style.CoreWidth);
 #else
         // The game builds a camera-facing ribbon. Looking exactly along it has no usable normal.
         if (Vector3D.Cross(delta, (link.Start + link.End) * 0.5 - __instance.CameraTransform).LengthSquared() < 1e-10)

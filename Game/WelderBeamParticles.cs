@@ -19,10 +19,14 @@ internal static class WelderBeamParticles
     private static readonly Guid StockWeld = new("7997df9a-2471-4b62-9e24-03a279eba075");
     private static readonly Guid MiddleRay = new("437e066b-7635-423f-9f7d-e86154cda175");
     private static readonly Guid WirelessRay = new("c99bd6d6-f919-4d51-97c9-52d78215b987");
+    private static readonly Guid StockFilament = new("6f260ee3-efed-4a10-bed8-1651d4f75eaf");
+    private static readonly Guid WirelessFilament = new("fb1093b6-dab6-46ce-9723-0cc6c6d15b24");
+    private const float TargetSegmentMetres = 7f;
+    private const int MaximumSegments = 12;
     private static MethodInfo? _finishDefinition;
     private static ParticleEffectDefinition? _definition;
-    private static (RootEntity Root, ParticleEffectEntity Effect) _forward;
-    private static (RootEntity Root, ParticleEffectEntity Effect) _backward;
+    private static ParticleEffectDefinition? _filament;
+    private static readonly List<(RootEntity Root, ParticleEffectEntity Effect)> Visuals = new(MaximumSegments * 3);
     private static LaserBeam.Link? _shown;
     private static bool _failed;
 
@@ -32,12 +36,12 @@ internal static class WelderBeamParticles
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     internal sealed record Settings(string CoreRgb = "#F0FAFF", string ParticlePreset = "electric blue",
-        string? ParticleRgb = null, float CoreWidth = 1.65f, float CoreBrightness = 0.46f,
-        float ParticleWidth = 1.45f, float ParticleBrightness = 1f, bool EndpointGlow = true);
+        string? ParticleRgb = null, float CoreWidth = 2.5f, float CoreBrightness = 0.88f,
+        float ParticleWidth = 1.45f, float ParticleBrightness = 1f, float ParticleAnimationSpeed = 1f);
 
     internal static Settings Style { get; private set; } = new();
-    internal static ColorSRGB CoreColor { get; private set; } = Rgb("#F0FAFF", 0.46f);
-    internal static ColorSRGB ParticleColor { get; private set; } = Rgb("#2979FF", 1f);
+    internal static ColorSRGB CoreColor { get; private set; } = Rgb("#F0FAFF", 0.88f);
+    internal static ColorSRGB ParticleColor { get; private set; } = Rgb("#40BFFF", 1f);
 
     internal static void Declare(Feature feature)
     {
@@ -59,11 +63,12 @@ internal static class WelderBeamParticles
                 ?? throw new JsonException("Beam settings are empty.");
             _lastWrite = write;
             if (!Valid(settings.CoreWidth, 0.5f, 8f) || !Valid(settings.ParticleWidth, 0.25f, 4f) ||
-                !Valid(settings.CoreBrightness, 0.02f, 1f) || !Valid(settings.ParticleBrightness, 0.02f, 1f))
-                throw new FormatException("Invalid width or brightness.");
+                !Valid(settings.CoreBrightness, 0.02f, 1f) || !Valid(settings.ParticleBrightness, 0.02f, 1f) || !Valid(settings.ParticleAnimationSpeed, 0.25f, 4f))
+                throw new FormatException("Invalid width, brightness or animation speed.");
             var core = Rgb(settings.CoreRgb, settings.CoreBrightness);
             var particle = Rgb(settings.ParticleRgb ?? Preset(settings.ParticlePreset), settings.ParticleBrightness);
-            bool particlesChanged = ParticleColor != particle || Style.ParticleWidth != settings.ParticleWidth;
+            bool particlesChanged = ParticleColor != particle || Style.ParticleWidth != settings.ParticleWidth ||
+                Style.ParticleAnimationSpeed != settings.ParticleAnimationSpeed;
             Style = settings;
             CoreColor = core;
             ParticleColor = particle;
@@ -82,7 +87,7 @@ internal static class WelderBeamParticles
     private static string Preset(string? name) => name?.Trim().ToLowerInvariant() switch
     {
         "electric cyan" => "#00D9FF",
-        "electric blue" => "#2979FF",
+        "electric blue" => "#40BFFF",
         "violet" => "#9D48FF",
         "emerald green" => "#00E898",
         "amber" => "#FFAC32",
@@ -112,16 +117,29 @@ internal static class WelderBeamParticles
             Clear();
             if (link is null || _finishDefinition is null)
                 return;
-            _definition ??= CreateDefinition();
+            _definition ??= CreateDefinition(MiddleRay, WirelessRay);
+            _filament ??= CreateDefinition(StockFilament, WirelessFilament);
             var delta = link.End - link.Start;
             float length = (float)delta.Length();
             if (!float.IsFinite(length) || length <= 0f)
                 return;
             var direction = (Vector3)(delta / length);
-            _forward = Spawn(link.Start, direction, length, _definition);
-            _backward = Spawn(link.End, -direction, length, _definition);
+            int count = Math.Clamp((int)MathF.Ceiling(length / TargetSegmentMetres), 1, MaximumSegments);
+            float step = length / count;
+            float overlap = step * 0.12f;
+            float inset = Math.Min(0.06f, length * 0.01f);
+            for (int i = 0; i < count; i++)
+            {
+                float start = Math.Max(inset, i * step - overlap);
+                float end = Math.Min(length - inset, (i + 1) * step + overlap);
+                float span = end - start;
+                SpawnRay(link.Start + (Vector3D)direction * start, direction, span, _definition);
+                SpawnRay(link.Start + (Vector3D)direction * end, -direction, span, _definition);
+                SpawnFilament(link.Start + (Vector3D)direction * ((start + end) * 0.5f),
+                    direction, span, i, _filament);
+            }
             _shown = link;
-            Log.Write("Wireless beam started native welder middle-ray particles.");
+            Log.Write($"Wireless beam started {count} overlapping welder sections ({Visuals.Count} emitters).");
         }
         catch (Exception ex)
         {
@@ -131,15 +149,15 @@ internal static class WelderBeamParticles
         }
     }
 
-    private static ParticleEffectDefinition CreateDefinition()
+    private static ParticleEffectDefinition CreateDefinition(Guid stockEmitter, Guid instanceId)
     {
         if (!Singleton<DefinitionManager>.Instance.TryGetDefinition<ParticleEffectDefinition>(StockWeld, out var stock))
             throw new InvalidOperationException("Stock welder visual definition is unavailable.");
-        var ray = stock.ParticleEmitters.Single(emitter => emitter.Definition.Guid == MiddleRay);
+        var ray = stock.ParticleEmitters.Single(emitter => emitter.Definition.Guid == stockEmitter);
         ray.Parameters.GlobalScaleFactor = 1f;
         var builder = new ParticleEffectDefinitionObjectBuilder
         {
-            Guid = WirelessRay,
+            Guid = instanceId,
             EffectDuration = stock.EffectDuration,
             IsLooping = true,
             EffectMaxDistance = 250f,
@@ -152,14 +170,31 @@ internal static class WelderBeamParticles
         return definition;
     }
 
-    private static (RootEntity, ParticleEffectEntity) Spawn(Vector3D start, Vector3 direction, float length,
+    private static void SpawnRay(Vector3D start, Vector3 direction, float length, ParticleEffectDefinition definition)
+    {
+        // The middle ray starts at local -10 X and extrudes up to 40 units along +X.
+        float scale = 0.035f * Style.ParticleWidth;
+        var orientation = Quaternion.CreateFromTwoVectors(Vector3.Right, direction);
+        var transform = new WorldTransform(start + (Vector3D)direction * (10f * scale), orientation);
+        Spawn(transform, definition, scale, Math.Min(60_000f, length / (40f * scale)), 1f);
+    }
+
+    private static void SpawnFilament(Vector3D midpoint, Vector3 direction, float length, int section,
         ParticleEffectDefinition definition)
     {
-        // Stock ray runs along local +X, starts at -10 and uses a 10–20 radius over its lifetime.
-        // The shader extrudes by twice that radius along +X. Scale width and length independently.
-        float scale = 0.035f * Style.ParticleWidth;
-        var transform = new WorldTransform(start + (Vector3D)direction * (10f * scale),
-            Quaternion.CreateFromTwoVectors(Vector3.Right, direction));
+        // The stock four-frame Ray01 is a local quad. Keep it inside the section and
+        // alternate its roll so adjacent filaments are visible from different angles.
+        float scale = length * 0.76f / 20f;
+        var alignment = Quaternion.CreateFromTwoVectors(Vector3.Right, direction);
+        var orientation = Quaternion.CreateFromAxisAngle(direction, (section % 3) * MathF.PI / 3f) * alignment;
+        var offset = orientation * (new Vector3(8f, 2f, -1.5f) * scale);
+        var transform = new WorldTransform(midpoint - (Vector3D)offset, orientation);
+        Spawn(transform, definition, scale, (0.14f * Style.ParticleWidth) / scale, Style.ParticleAnimationSpeed);
+    }
+
+    private static void Spawn(WorldTransform transform, ParticleEffectDefinition definition,
+        float scale, float aspect, float animationSpeed)
+    {
         var renderer = RenderEngineComponent.Instance.RenderContracts;
         var root = renderer.CreateRootEntity("Wireless welder ray", transform);
         try
@@ -168,10 +203,11 @@ internal static class WelderBeamParticles
                 new ParticleEffectUserParameters
                 {
                     EmitterScaleMultiplier = scale,
-                    ParticleAspectRatio = Math.Min(60_000f, length / (40f * scale)),
+                    ParticleAspectRatio = aspect,
                     ColorMultiplier = ParticleColor,
+                    SpreadsheetAnimationSpeedMultiplier = animationSpeed,
                 }, root);
-            return (root, effect);
+            Visuals.Add((root, effect));
         }
         catch
         {
@@ -183,19 +219,17 @@ internal static class WelderBeamParticles
     private static void Clear()
     {
         _shown = null;
-        Dispose(ref _forward);
-        Dispose(ref _backward);
-    }
-
-    private static void Dispose(ref (RootEntity Root, ParticleEffectEntity Effect) visual)
-    {
-        if (!visual.Effect.IsValid)
-            return;
-        var previous = visual;
-        visual = default;
-        previous.Effect.StopEmitting(killParticles: true);
-        previous.Effect.Dispose();
-        previous.Root.Dispose();
+        while (Visuals.Count > 0)
+        {
+            var (root, effect) = Visuals[^1];
+            Visuals.RemoveAt(Visuals.Count - 1);
+            if (effect.IsValid)
+            {
+                effect.StopEmitting(killParticles: true);
+                effect.Dispose();
+            }
+            root.Dispose();
+        }
     }
 }
 #endif
