@@ -24,10 +24,33 @@ internal static class LaserBeam
     public static void AfterUpdateTransform(UI3DSessionComponent __instance)
     {
         var link = Volatile.Read(ref _active);
-        if (link is null || !Hooks.IsBeamClient(__instance.Entity.Scene, link.ServerScene))
+        bool visible = link is not null && Hooks.IsBeamClient(__instance.Entity.Scene, link.ServerScene);
+#if WIRELESS_LINK
+        WelderBeamParticles.Draw(visible ? link : null);
+#endif
+        if (!visible || link is null)
             return;
 
         var delta = link.End - link.Start;
+#if WIRELESS_LINK
+        var style = WelderBeamParticles.Style;
+        var core = new ColorSRGB(0.94f, 1f, 1f, Math.Min(1f, style.Brightness));
+        var halo = new ColorSRGB(style.Red, style.Green, style.Blue, Math.Min(0.85f, 0.38f * style.Brightness));
+        if (Vector3D.Cross(delta, (link.Start + link.End) * 0.5 - __instance.CameraTransform).LengthSquared() < 1e-10)
+        {
+            // End-on, draw a short cross section so the core remains visible.
+            var axis = Math.Abs(delta.X) < 0.9 * delta.Length() ? Vector3D.Right : Vector3D.Up;
+            var cross = Vector3D.Normalize(Vector3D.Cross(delta, axis)) * (0.03 * style.WidthScale);
+            var position = (link.Start - __instance.CameraTransform).LengthSquared() <
+                (link.End - __instance.CameraTransform).LengthSquared() ? link.Start : link.End;
+            __instance.DrawLine(position - cross, halo, position + cross, halo, 7f * style.WidthScale);
+            __instance.DrawLine(position - cross, core, position + cross, core, 3f * style.WidthScale);
+            return;
+        }
+
+        __instance.DrawLine(link.Start, halo, link.End, halo, 9f * style.WidthScale);
+        __instance.DrawLine(link.Start, core, link.End, core, 3.5f * style.WidthScale);
+#else
         // The game builds a camera-facing ribbon. Looking exactly along it has no usable normal.
         if (Vector3D.Cross(delta, (link.Start + link.End) * 0.5 - __instance.CameraTransform).LengthSquared() < 1e-10)
             return;
@@ -43,5 +66,6 @@ internal static class LaserBeam
         __instance.DrawLine(link.Start, middle, link.End, middle, 4.0f);
         __instance.DrawLine(link.Start, inner, link.End, inner, 2.5f);
         __instance.DrawLine(link.Start, core, link.End, core, 1.1f);
+#endif
     }
 }
