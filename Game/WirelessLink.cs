@@ -24,6 +24,7 @@ internal static class WirelessLink
 {
     private static Edge? _active;
     private static bool _connecting;
+    private static string? _status;
 
     internal static void Declare(Feature feature)
     {
@@ -37,24 +38,26 @@ internal static class WirelessLink
     {
         if (_active is { } previous && !ReferenceEquals(previous.Session, server))
             _active = null;
-        if (paused || !TryFind(server, out var tx, out var rx) ||
-            tx.Grid is not { GridClosing: false } txGrid || rx.Grid is not { GridClosing: false } rxGrid ||
+        if (paused) { Wait("simulation paused"); return; }
+        if (!TryFind(server, out var tx, out var rx)) { Wait("need exactly one enabled functional LPT TX and LPT RX"); return; }
+        if (tx.Grid is not { GridClosing: false } txGrid || rx.Grid is not { GridClosing: false } rxGrid ||
             ReferenceEquals(txGrid, rxGrid) ||
-            server.TryGet<IGameMode>() is not { } mode || !mode.IsSurvival(tx.Entity) || !mode.IsSurvival(rx.Entity) ||
-            txGrid.GetAllGridsInShip().Any(entity => !ReferenceEquals(entity, txGrid.Entity)) ||
-            rx.Entity.TryGet<MechanicalConveyorComponent>() is not null ||
             txGrid.Entity.TryGet<GridPhysicsComponent>()?.GridMotionType != BodyArgs.Motion.Static ||
-            rxGrid.Entity.TryGet<GridPhysicsComponent>()?.GridMotionType != BodyArgs.Motion.Static ||
-            txGrid.Entity.TryGet<ConveyorSystemComponent>() is not { } txSystem ||
+            rxGrid.Entity.TryGet<GridPhysicsComponent>()?.GridMotionType != BodyArgs.Motion.Static)
+        { Wait("endpoints must be on two separate native static grids"); return; }
+        if (server.TryGet<IGameMode>() is not { } mode || !mode.IsSurvival(tx.Entity) || !mode.IsSurvival(rx.Entity))
+        { Wait("endpoints require Survival"); return; }
+        if (txGrid.Entity.TryGet<OwnershipComponent>() is not { } owner || !owner.Owner.IsValid() ||
+            rxGrid.Entity.TryGet<OwnershipComponent>() is not { } rxOwner || !owner.Owner.Equals(rxOwner.Owner) ||
+            HasConflictingOwner(tx, owner.Owner) || HasConflictingOwner(rx, owner.Owner))
+        { Wait("endpoint grids need the same valid owner and no conflicting block owner"); return; }
+        if (txGrid.GetAllGridsInShip().Any(entity => !ReferenceEquals(entity, txGrid.Entity)) ||
+            rx.Entity.TryGet<MechanicalConveyorComponent>() is not null || !ValidTransmitter(tx, owner.Owner))
+        { Wait("transmitter construction or mechanical endpoint rejected; use inventory-free sorters"); return; }
+        if (txGrid.Entity.TryGet<ConveyorSystemComponent>() is not { } txSystem ||
             rxGrid.Entity.TryGet<ConveyorSystemComponent>() is not { } rxSystem ||
-            tx.Entity.TryGet<OwnershipComponent>() is not { } owner || !owner.Owner.IsValid() ||
-            rx.Entity.TryGet<OwnershipComponent>() is not { } rxOwner || !owner.Owner.Equals(rxOwner.Owner) ||
-            !ValidTransmitter(tx, owner.Owner) ||
             !TryNode(tx, txSystem, out int a) || !TryNode(rx, rxSystem, out int b))
-        {
-            Disconnect();
-            return;
-        }
+        { Wait("an endpoint has no registered conveyor node"); return; }
 
         var start = txGrid.GetWorldTransform(tx.GetFirstOccupiedCell()).Position;
         var end = rxGrid.GetWorldTransform(rx.GetFirstOccupiedCell()).Position;
@@ -62,7 +65,7 @@ internal static class WirelessLink
         if (!double.IsFinite(distance) || distance is < 3 or > 100 ||
             !BatteryTransfer.IsClear(server, tx, rx, txGrid, rxGrid, start, end))
         {
-            Disconnect();
+            Wait("path obstructed or outside 3–100 m");
             return;
         }
 
@@ -104,6 +107,7 @@ internal static class WirelessLink
             finally { _connecting = false; }
         }
         // These effects indicate connectivity. The shared distributor does not expose per-edge watts.
+        _status = null;
         LaserBeam.Publish(server.Scene, start, end, 1m, 1m);
     }
 
@@ -112,7 +116,7 @@ internal static class WirelessLink
         tx = rx = null!;
         foreach (var entity in server.GetEntitiesOfType<ConveyorComponent>())
         {
-            if (entity.TryGet<FunctionalBlockComponent>() is not { Functional: true } block || block.Data.Has<DisabledTag>())
+            if (entity.TryGet<FunctionalBlockComponent>() is not PowerableBlockComponent { Functional: true, Enabled: true } block)
                 continue;
             switch (block.DisplayName.RawText)
             {
@@ -123,6 +127,9 @@ internal static class WirelessLink
         }
         return tx is not null && rx is not null;
     }
+
+    private static bool HasConflictingOwner(FunctionalBlockComponent block, IdentityId owner) =>
+        block.Entity.TryGet<OwnershipComponent>() is { } explicitOwner && !owner.Equals(explicitOwner.Owner);
 
     private static bool ValidTransmitter(FunctionalBlockComponent tx, IdentityId owner)
     {
@@ -185,6 +192,15 @@ internal static class WirelessLink
             (ReferenceEquals(edge.Tx, systemFirst) || ReferenceEquals(edge.Tx, systemSecond) ||
              ReferenceEquals(edge.Rx, systemFirst) || ReferenceEquals(edge.Rx, systemSecond)))
             Disconnect();
+    }
+
+    private static void Wait(string reason)
+    {
+        Disconnect();
+        if (_status == reason)
+            return;
+        _status = reason;
+        Log.Write($"Wireless link waiting: {reason}.");
     }
 
     private static void Disconnect()
