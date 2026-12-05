@@ -9,6 +9,34 @@
       {
         "MaterialName": "PaintedMetalColorable",
         "MaterialReference": "be89c5c3-25ce-42e9-93f9-72ba32c3d8a7"
+      },
+      {
+        "MaterialName": "PaintedMetalDarker",
+        "MaterialReference": "cb933a73-bce4-4224-a7d8-c5083935dac8"
+      },
+      {
+        "MaterialName": "Chrome",
+        "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
+      },
+      {
+        "MaterialName": "PaintedMetalGrey",
+        "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
+      },
+      {
+        "MaterialName": "Rubber",
+        "MaterialReference": "ea603341-6e46-42f7-afae-ce60b8848ec5"
+      },
+      {
+        "MaterialName": "LaserPowerCyanLens",
+        "MaterialReference": "417793f6-0053-418a-a615-374fc2b698af"
+      },
+      {
+        "MaterialName": "EmissiveGreen",
+        "MaterialReference": "78f2cbaa-112e-4068-99e7-c146d4da58f2"
+      },
+      {
+        "MaterialName": "Terminal",
+        "MaterialReference": "60363146-c219-42d4-ba67-eceb934647ce"
       }
     ],
     "MaterialStateOverrides": [],
@@ -16,7 +44,14 @@
       {
         "AssetReference": "{G}0d53acbb-3679-5f07-9f14-de754dfe7655",
         "UsedMaterials": [
-          "PaintedMetalColorable"
+          "PaintedMetalColorable",
+          "PaintedMetalDarker",
+          "Chrome",
+          "PaintedMetalGrey",
+          "Rubber",
+          "LaserPowerCyanLens",
+          "EmissiveGreen",
+          "Terminal"
         ],
         "Transformations": {
           "Translation": {

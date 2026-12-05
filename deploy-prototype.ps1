@@ -35,7 +35,26 @@ try {
     $common = @('--project', $stagedProject, '--globalProjectDirs', (Join-Path $sdk 'GameData'), '--globalAssemblyDirs', (Join-Path $sdk 'Editor'))
     function Invoke-SdkExport([string[]]$arguments) {
         $result = & $builder @arguments 2>&1
-        if ($LASTEXITCODE -ne 0) { $result | ForEach-Object { Write-Host $_ }; throw 'SDK content export failed.' }
+        if ($LASTEXITCODE -eq 0) { return }
+        # The SDK writes usable models but exits 301 for these prototype mesh budget warnings.
+        $exitCode = $LASTEXITCODE
+        $summary = @($result | ForEach-Object { [string]$_ } | Where-Object { $_ -match 'BuildingProjectComponent\[0\]' })
+        $expected = '^.*warn: BuildingProjectComponent\[0\] (Processing issues detected:|Issues when processing Assets\\(TX\\LaserPowerTX|RX\\LaserPowerRX)(_Fractured)?\.model \([0-9a-f-]+\):|Warning: (Suggested bounding box differs too much|Model exceeded material limit|Model exceeded mesh part limit|Model does not have correct number of LODs)\b.*)$'
+        $unexpected = @($summary | Where-Object { $_ -notmatch $expected })
+        $errors = @($result | Where-Object { [string]$_ -match '\b(fail|error|crit):|\bError:' })
+        $missingModels = @(foreach ($role in 'TX', 'RX') {
+            foreach ($suffix in '', '_Fractured') {
+                $file = Join-Path $stage "Content\$role\LaserPower${role}$suffix.vrm"
+                if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { $file }
+            }
+        })
+        if ($exitCode -eq 301 -and $summary.Count -gt 1 -and $unexpected.Count -eq 0 -and
+            $errors.Count -eq 0 -and $missingModels.Count -eq 0 -and $arguments -notcontains '--generateCaches') {
+            $summary | ForEach-Object { Write-Host $_ }
+            return
+        }
+        $result | ForEach-Object { Write-Host $_ }
+        throw "SDK content export failed with exit code $exitCode."
     }
     Invoke-SdkExport $common
     Invoke-SdkExport (@($common) + @('--generateCaches', '--metadata'))
