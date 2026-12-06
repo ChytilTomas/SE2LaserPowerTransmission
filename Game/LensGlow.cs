@@ -57,26 +57,69 @@ internal static class LensGlow
         }
     }
 
-    // Eight filaments per lens spiral inward on the lens face; length, brightness and speed follow the charge level.
-    internal static void Draw(UI3DSessionComponent ui)
+    // Central lens: camera-facing soft sphere (radial gradient quads, white-hot core, cyan halo) with a few
+    // streaks converging on it across the lens face. Level follows LaserBeam.GlowLevel: grows during the power-up,
+    // peaks at ignition, then settles to a smaller steady glow; shutdown decay shrinks and fades it.
+    private const double MaxRadius = 0.15;      // diameter ~30% of the 1.0 m central lens
+    private static readonly double[] Rings = [0, 0.15, 0.3, 0.5, 0.75, 1];
+    private const int Segments = 20;
+
+    internal static void Draw(UI3DSessionComponent ui, RenderContracts render)
     {
+        if (Frames.Count == 0)
+            return;
+        var camForward = (Vector3D)render.GetSettings().CameraTransform.Orientation.GetForward();
         double time = Environment.TickCount64 / 1000.0;
         foreach (var f in Frames)
         {
-            if (f.Level < 0.05f || (f.Centre - ui.CameraTransform).LengthSquared() > 90 * 90)
+            if (f.Level < 0.03f || (f.Centre - ui.CameraTransform).LengthSquared() > 90 * 90)
                 continue;
-            for (int i = 0; i < 8; i++)
+            float level = Math.Clamp(f.Level, 0f, 1f);
+            float size = level <= 0.85f ? 0.1f + 0.8f * level / 0.85f : 0.9f + 0.1f * (level - 0.85f) / 0.15f;
+            float alpha = Math.Clamp(level * 1.3f, 0f, 1f);
+            DrawDisc(ui, f.Centre + f.Forward * 0.02, camForward, MaxRadius * size, alpha);
+
+            // Converging streaks on the lens face (radius 0.46 -> 0.06), brighter while charging.
+            for (int i = 0; i < 12; i++)
             {
-                double phase = i / 8.0 + time * (0.35 + 0.5 * f.Level);
-                double p = phase - Math.Floor(phase);                 // 0 = outer rim, 1 = at the lens
-                double twist = i * Math.PI / 4 + time * 0.8 + p * 0.9;
-                double r1 = 0.27 - 0.22 * p, r0 = r1 + 0.05 + 0.03 * f.Level;
-                float a = Math.Clamp(f.Level, 0f, 1f) * (float)Math.Sin(p * Math.PI) * 0.4f;
-                if (a < 0.01f) continue;
-                var radial = f.Right * Math.Cos(twist) + f.Up * Math.Sin(twist);
-                var colour = new ColorSRGB(0.25f, 0.85f, 1f, a);
-                var tip = new ColorSRGB(0.6f, 0.95f, 1f, a);
-                ui.DrawLine(f.Centre + radial * r0, colour, f.Centre + radial * r1, tip, 1.1f);
+                double phase = i / 12.0 + time * (0.5 + 0.6 * level);
+                double p = phase - Math.Floor(phase);
+                double angle = i * Math.PI / 6 + p * 0.7;
+                double r1 = 0.46 - 0.40 * p, r0 = r1 + 0.07;
+                float a = level * (float)Math.Sin(p * Math.PI) * 0.7f;
+                if (a < 0.02f) continue;
+                var radial = f.Right * Math.Cos(angle) + f.Up * Math.Sin(angle);
+                var origin = f.Centre + f.Forward * 0.035;
+                ui.DrawLine(origin + radial * r0, new ColorSRGB(0.3f, 0.88f, 1f, a * 0.4f),
+                    origin + radial * r1, new ColorSRGB(0.8f, 0.98f, 1f, a), 1.4f);
+            }
+        }
+    }
+
+    private static ColorSRGB Gradient(double f, float alpha)
+    {
+        float t = (float)Math.Clamp(f / 0.4, 0, 1);
+        float u = (float)Math.Clamp((f - 0.4) / 0.6, 0, 1);
+        float r = f < 0.4 ? 1f - 0.55f * t : 0.45f - 0.35f * u;
+        float g = f < 0.4 ? 1f - 0.08f * t : 0.92f - 0.22f * u;
+        return new ColorSRGB(r, g, 1f, alpha * (float)Math.Pow(1 - f, 2.0));
+    }
+
+    private static void DrawDisc(UI3DSessionComponent ui, Vector3D centre, Vector3D camForward, double radius, float alpha)
+    {
+        var right = Vector3D.Normalize(Vector3D.Cross(camForward,
+            Math.Abs(camForward.Z) > 0.95 ? new Vector3D(1, 0, 0) : new Vector3D(0, 0, 1)));
+        var up = Vector3D.Cross(right, camForward);
+        Vector3 Point(double angle, double r) => (Vector3)(centre + (right * Math.Cos(angle) + up * Math.Sin(angle)) * r - ui.CameraTransform);
+        for (int i = 0; i < Segments; i++)
+        {
+            double a0 = i * 2 * Math.PI / Segments, a1 = (i + 1) * 2 * Math.PI / Segments;
+            for (int j = 0; j < Rings.Length - 1; j++)
+            {
+                var inner = Gradient(Rings[j], alpha);
+                var outer = Gradient(Rings[j + 1], alpha);
+                ui.DrawQuad(Point(a0, radius * Rings[j]), inner, Point(a1, radius * Rings[j]), inner,
+                    Point(a1, radius * Rings[j + 1]), outer, Point(a0, radius * Rings[j + 1]), outer);
             }
         }
     }

@@ -590,7 +590,7 @@ internal static class OpticalTracking
         }
     }
 
-    // TX charging visuals: lens material step plus filament frames in front of both lenses.
+    // TX charging visuals: lens material step plus a glow frame at the central lens (beam origin).
     private static void UpdateLensGlow(RenderPart part, Vector3D origin, Pose pose)
     {
         var id = StatusIndicators.IdAt(origin);
@@ -609,12 +609,8 @@ internal static class OpticalTracking
         var right = WorldTransform.TransformDirection((Vector3D)Vector3.Transform(Vector3.UnitX, rotation), world);
         var up = WorldTransform.TransformDirection((Vector3D)Vector3.Transform(-Up, rotation), world);
         var forward = WorldTransform.TransformDirection((Vector3D)pose.Forward, world);
-        foreach (float side in new[] { -1f, 1f })
-        {
-            // Lens centres in optics-model space (barrel axis +Y, 0.27 m above the pivot), nudged 3.5 cm off the lens face.
-            var local = pose.Transform.Position + Vector3.Transform(new Vector3(side * 1.03f, .085f, -.27f), rotation);
-            LensGlow.Add(new LensGlow.Frame(WorldTransform.Transform(local, world), forward, right, up, level));
-        }
+        // Central lens surface centre = beam origin (pivot + CentreOffset along the barrel axis).
+        LensGlow.Add(new LensGlow.Frame(WorldTransform.Transform(pose.Centre, world), forward, right, up, level));
     }
 
     private static Pose FindPose(Mount mount, Vector3D origin, List<RenderPose> tracking)

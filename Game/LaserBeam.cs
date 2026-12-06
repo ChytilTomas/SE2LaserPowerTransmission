@@ -216,7 +216,7 @@ internal static class LaserBeam
     {
 #if WIRELESS_LINK
         OpticalTracking.Render(__instance.Entity.Scene, ____renderContracts);
-        LensGlow.Draw(__instance);
+        LensGlow.Draw(__instance, ____renderContracts);
         foreach (var (id, link) in Links)
         {
             if (Hooks.IsBeamClient(__instance.Entity.Scene, link.ServerScene) && (link.IsObstruction || IsVisible(id)))
