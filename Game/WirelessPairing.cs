@@ -67,7 +67,7 @@ internal static class WirelessPairing
 
 #if DIRECTIONAL_POWER
     private sealed record TerminalState(bool Transmitter, bool Paired, bool Owned, string Partner, Status Link, string? Error, Receiver[] Receivers, TxSettings Settings);
-    private sealed record InfoState(bool Transmitter, bool Paired, string Partner, Status Link, FundedLink.LinkInfo Power);
+    private sealed record InfoState(bool Transmitter, bool Paired, string Name, string Grid, string Partner, string PartnerGrid, Status Link, FundedLink.LinkInfo Power);
 #else
     private sealed record TerminalState(bool Transmitter, bool Paired, bool Owned, string Partner, Status Link, string? Error, Receiver[] Receivers);
 #endif
@@ -375,7 +375,8 @@ internal static class WirelessPairing
 #if DIRECTIONAL_POWER
             if (request.Info)
             {
-                Volatile.Write(ref request.Reply.Info, new InfoState(transmitter, peer != Guid.Empty, partner is null ? "" : Name(partner), status,
+                Volatile.Write(ref request.Reply.Info, new InfoState(transmitter, peer != Guid.Empty, block.DisplayName.EvaluateText(), block.Grid.DisplayName.EvaluateText(),
+                    partner is null ? "" : partner.DisplayName.EvaluateText(), partner is null ? "" : partner.Grid.DisplayName.EvaluateText(), status,
                     FundedLink.Snapshot(transmitter ? id : peer, transmitter ? block : partner, transmitter ? partner : block, status.Distance)));
                 continue;
             }
@@ -765,7 +766,91 @@ internal static class WirelessPairing
         return () => { if (vm is not null) vm.PropertyChanged -= Changed; };
     }
 
-    // Information area: all read-only telemetry, in the native right-hand panel under the stock block status.
+    // The plugin's reasons are long sentences (they go to the log); the terminal shows a few words.
+    private static string Brief(string reason)
+    {
+        string r = reason.ToLowerInvariant();
+        return r switch
+        {
+            _ when r.Contains("simulation paused") => "Paused",
+            _ when r.Contains("tx switched off") => "TX off",
+            _ when r.Contains("rx switched off") => "RX off",
+            _ when r.Contains("incomplete or damaged") => "Damaged",
+            _ when r.Contains("static grids") => "Grid not static",
+            _ when r.Contains("require survival") => "Not Survival",
+            _ when r.Contains("owner") => "Owner mismatch",
+            _ when r.Contains("share one electrical network") => "Same network",
+            _ when r.Contains("at least 3 m") => "Too close",
+            _ when r.Contains("within") && r.Contains("optical path") => "Out of range",
+            _ when r.Contains("attached to grid") => "TX grid attached",
+            _ when r.Contains("tx operating power lost") => "TX power lost",
+            _ when r.Contains("rx operating power lost") => "RX power lost",
+            _ when r.Contains("tx operating power") => "TX needs power",
+            _ when r.Contains("rx operating power") => "RX needs power",
+            _ when r.Contains("operating power") => "Needs power",
+            _ when r.Contains("aligning") => "Aligning",
+            _ when r.Contains("obstructed") => "Path blocked",
+            _ when r.Contains("line-of-sight query") => "No path data",
+            _ when r.Contains("faulted") => "Fault, toggle TX",
+            _ when r.Contains("retiring") => "Stopping",
+            _ when r.Contains("conveyor") => "No conveyor",
+            _ when r.Contains("optical centres overlap") => "Too close",
+            _ when r.Contains("watchdog") => "Safety unavailable",
+            _ => reason
+        };
+    }
+
+    private const string TxIcon = "M12 10a2 2 0 1 0 0.01 0M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2";
+    private const string RxIcon = "M12 10a2 2 0 1 0 0.01 0M12 6a6 6 0 1 0 0.01 0M12 2.5a9.5 9.5 0 1 0 0.01 0";
+
+    private static Avalonia.Controls.Shapes.Path Icon(bool transmitter, double size) => new()
+    {
+        Data = Geometry.Parse(transmitter ? TxIcon : RxIcon), StrokeThickness = 2, StrokeLineCap = PenLineCap.Round,
+        Width = size, Height = size, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center
+    };
+
+    // A name that shrinks to the width it gets instead of running out of the panel.
+    private static Viewbox Fit(TextBlock text) => new()
+    {
+        Child = text, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left
+    };
+
+    private static readonly Dictionary<IBrush, IBrush> Washes = new();
+    private static IBrush Wash(IBrush brush) =>
+        brush is SolidColorBrush solid ? Washes.TryGetValue(brush, out var w) ? w : Washes[brush] = new SolidColorBrush(solid.Color, 0.22) : brush;
+
+    private static readonly HashSet<string> RedStates = new()
+    {
+        "Path blocked", "Damaged", "Fault, toggle TX", "Same network", "Grid not static", "Not Survival", "Owner mismatch",
+        "Too close", "Out of range", "TX grid attached", "No path data", "Safety unavailable", "TX power lost", "RX power lost", "No conveyor"
+    };
+
+    private static Val HeaderState(InfoState i)
+    {
+        var own = i.Transmitter ? i.Power.TxOp : i.Power.RxOp;
+        bool supplied = i.Transmitter ? i.Power.TxSupplied : i.Power.RxSupplied;
+        string c = Brief(i.Link.Connection);
+        if (own == OpState.Off) return new("Off", Muted);
+        if (!i.Paired) return new("Unpaired", Muted);
+        if (own == OpState.Starved || own == OpState.Starting && !supplied) return new("No power", Red);
+        if (c == "Connected") return new($"Active · {Units.Duration(i.Power.SessionTicks)}", Green);
+        if (own == OpState.Starting) return new("Starting", Amber);
+        if (c is "TX off" or "RX off") return new(c, Muted);
+        if (RedStates.Contains(c)) return new(c, Red);
+        if (c == "Paired" && own == OpState.Standby) return new("Standby", Blue);
+        return new(c, Amber);
+    }
+
+    private static IBrush PartnerBrush(InfoState i)
+    {
+        if (!i.Paired) return Muted;
+        if (i.Link.Connection == "Connected") return Green;
+        var op = i.Transmitter ? i.Power.RxOp : i.Power.TxOp;
+        bool supplied = i.Transmitter ? i.Power.RxSupplied : i.Power.TxSupplied;
+        if (op == OpState.Off) return Muted;
+        return op == OpState.Starved || op == OpState.Starting && !supplied ? Red : Amber;
+    }
+
     private static readonly ConditionalWeakTable<ControlPanelRightScreen, object> InfoAdded = new();
 
     // The right panel is built once, possibly before the hook could see it: find it from the config screen and add the area then.
@@ -781,6 +866,8 @@ internal static class WirelessPairing
             }
     }
 
+    // Information area: all read-only telemetry, in the native right-hand panel under the stock block status.
+    // Header card (icon and state colour, block name, grid name, state word), partner line, power bar, figures.
     private static void AddInfo(ControlPanelRightScreen __instance, bool loadXaml)
     {
         if (!loadXaml || InfoAdded.TryGetValue(__instance, out _))
@@ -789,176 +876,175 @@ internal static class WirelessPairing
         if (__instance.GetLogicalDescendants().OfType<ScrollViewer>().FirstOrDefault(view => view.Content is ItemsControl) is not
             { Content: ItemsControl items } scroll)
         {
-            Log.Write("Info panel: no ScrollViewer with an ItemsControl in ControlPanelRightScreen; telemetry panel not added. " +
-                "ScrollViewers: " + string.Join(", ", __instance.GetLogicalDescendants().OfType<ScrollViewer>().Select(v => v.Content?.GetType().Name ?? "null")));
+            Log.Write("Info panel: no ScrollViewer with an ItemsControl in ControlPanelRightScreen; telemetry panel not added.");
             return;
         }
         Log.Write("Info panel: added to the terminal right panel.");
 
-        var groups = new List<(StackPanel Box, Role Role)>();
-        var rows = new List<(Grid Host, TextBlock Value, Role Role, Func<InfoState, Val> Text)>();
-        StackPanel? box = null;
-        var role = Role.Both;
-
-        void Group(string title, Role groupRole)
+        var small = new List<TextBlock>();
+        var big = new List<TextBlock>();
+        TextBlock Text(bool isSmall = false, bool bold = false, IBrush? brush = null)
         {
-            role = groupRole;
-            box = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-            var header = new TextBlock { Text = title, FontWeight = FontWeight.Bold, Foreground = Accent, Margin = new Thickness(0, 0, 0, 2) };
-            header.Classes.Add("ResourceInfo");
-            box.Children.Add(header);
-            groups.Add((box, groupRole));
+            var text = new TextBlock { TextWrapping = TextWrapping.NoWrap };
+            if (bold) text.FontWeight = FontWeight.SemiBold;
+            if (brush is not null) text.Foreground = brush;
+            if (isSmall) small.Add(text);
+            return text;
         }
 
-        // Short label column, value column wraps instead of running out of the panel.
-        void Row(string label, Func<InfoState, Val> text, Role? rowRole = null)
-        {
-            var name = new TextBlock { Text = label, Foreground = Muted, Margin = new Thickness(0, 0, 12, 0) };
-            var value = new TextBlock { TextWrapping = TextWrapping.Wrap };
-            name.Classes.Add("ResourceInfo");
-            value.Classes.Add("ResourceInfo");
-            var host = new Grid { ColumnDefinitions = new ColumnDefinitions { new ColumnDefinition(GridLength.Auto) { SharedSizeGroup = "label" }, new ColumnDefinition(GridLength.Star) } };
-            Grid.SetColumn(value, 1);
-            host.Children.Add(name);
-            host.Children.Add(value);
-            box!.Children.Add(host);
-            rows.Add((host, value, rowRole ?? role, text));
-        }
+        // ---- header card
+        var iconBox = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center };
+        var icon = Icon(true, 30);
+        iconBox.Child = icon;
+        var name = Text(bold: true);
+        big.Add(name);
+        var grid = Text(true, brush: Muted);
+        var state = Text(true);
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 12, 0, 0) };
+        var headerText = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Children = { Fit(name), Fit(grid), state } };
+        Grid.SetColumn(headerText, 1);
+        header.Children.Add(iconBox);
+        header.Children.Add(headerText);
 
-        static Val Mode(OpState state) => state switch
+        // ---- partner line
+        var partnerIcon = Icon(false, 24);
+        var partnerName = Text();
+        var partnerGrid = Text(true, brush: Muted);
+        var distance = Text(true, brush: Muted);
+        var partnerLine = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        var partnerText = new StackPanel { Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center, Children = { Fit(partnerName), Fit(partnerGrid) } };
+        Grid.SetColumn(partnerText, 1);
+        Grid.SetColumn(distance, 2);
+        distance.VerticalAlignment = VerticalAlignment.Center;
+        partnerLine.Children.Add(partnerIcon);
+        partnerLine.Children.Add(partnerText);
+        partnerLine.Children.Add(distance);
+        var partnerCard = new Border
         {
-            OpState.Off => new("○ Off", Muted), OpState.Standby => new("● Standby", Blue), OpState.Starting => new("● Starting", Amber),
-            OpState.Running => new("● Active", Green), _ => new("✗ Shut down", Red)
+            Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(9, 7), CornerRadius = new CornerRadius(8),
+            Background = new SolidColorBrush(Color.Parse("#26FFFFFF")), Child = partnerLine
         };
+
+        // ---- sections of labelled figures
+        var sections = new List<(StackPanel Box, Func<InfoState, bool> Visible)>();
+        var cells = new List<(Control Host, TextBlock Value, Func<InfoState, bool> Visible, Func<InfoState, Val> Text)>();
+        WrapPanel? flow = null;
+        Func<InfoState, bool> sectionRole = _ => true;
+
+        void Section(string title, Func<InfoState, bool> visible)
+        {
+            var box = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+            var heading = Text(true, true, Muted);
+            heading.Text = title;
+            heading.LetterSpacing = 1;
+            box.Children.Add(heading);
+            flow = new WrapPanel { Orientation = Orientation.Horizontal };
+            box.Children.Add(flow);
+            sections.Add((box, visible));
+            sectionRole = visible;
+        }
+
+        void Cell(string label, Func<InfoState, Val> text, Func<InfoState, bool>? visible = null)
+        {
+            var caption = Text(true, brush: Muted);
+            caption.Text = label;
+            var value = Text();
+            var host = new StackPanel { Width = 150, Margin = new Thickness(0, 4, 0, 0), Children = { caption, value } };
+            flow!.Children.Add(host);
+            cells.Add((host, value, visible ?? (_ => true), text));
+        }
+
         static OpState Own(InfoState i) => i.Transmitter ? i.Power.TxOp : i.Power.RxOp;
         static long Required(InfoState i) => i.Transmitter ? i.Power.TxRequired : i.Power.RxRequired;
         static long Supplied(InfoState i) => (i.Transmitter ? i.Power.TxSupplied : i.Power.RxSupplied) ? Required(i) : 0;
         static Val Plain(string text) => new(text);
-        static string Short(string text) => text.Length <= 28 ? text : text[..27] + "…";
-        // The plugin's reasons are long sentences (they go to the log); the terminal shows a few words.
-        static string Brief(string reason)
+        static Val Zero() => new("0", Muted);
+        bool Tx(InfoState i) => i.Transmitter;
+        bool Rx(InfoState i) => !i.Transmitter;
+
+        // power: label row and bar
+        var powerValue = Text(brush: Green);
+        var powerLabel = Text(true, brush: Muted);
+        powerLabel.Text = "Operating";
+        var powerRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        Grid.SetColumn(powerValue, 1);
+        powerRow.Children.Add(powerLabel);
+        powerRow.Children.Add(powerValue);
+        var bar = new ProgressBar { Minimum = 0, Maximum = 100, Height = 8, ShowProgressText = false, Margin = new Thickness(0, 4, 0, 0) };
+        var powerBox = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var powerHeading = Text(true, true, Muted);
+        powerHeading.Text = "POWER";
+        powerHeading.LetterSpacing = 1;
+        powerBox.Children.Add(powerHeading);
+        powerBox.Children.Add(powerRow);
+        powerBox.Children.Add(bar);
+
+        Section("TRANSMISSION", Tx);
+        Cell("Draw", i => i.Power.TxDraw > 0 ? new(Units.Power(i.Power.TxDraw), Green) : Zero());
+        Cell("Efficiency", i => Plain(Units.Percent(Fx.Dec(i.Power.Efficiency))));
+        Cell("Loss", i => i.Power.LossPower > 0 ? new(Units.Power(i.Power.LossPower), Amber) : Zero());
+        Cell("Limit", i => Plain(Units.Power(i.Power.Rated)));
+        Section("RECEPTION", Rx);
+        Cell("Gross", i => i.Power.RxGross > 0 ? new(Units.Power(i.Power.RxGross), Green) : Zero());
+        Cell("Net to grid", i => Plain(Units.Power(i.Power.RxGross - Supplied(i))));
+        Cell("Efficiency", i => Plain(Units.Percent(Fx.Dec(i.Power.Efficiency))));
+        Section("SESSION", i => i.Power.SessionTicks > 0);
+        Cell("Sent", i => Plain(Units.Energy(i.Power.EnergyTx)), Tx);
+        Cell("Lost", i => Plain(Units.Energy(i.Power.EnergyLoss)), Tx);
+        Cell("Received", i => Plain(Units.Energy(i.Power.EnergyRx)), Rx);
+        Section("BATTERY GUARD", i => i.Transmitter && i.Power.Settings.ProtectBattery);
+        Cell("State", i => i.Power.Limiting ? new("▼ Limiting", Red) : new("● Active", Green));
+        Cell("Minimum", i => Plain($"{i.Power.Settings.MinBatteryPct:0} %"));
+        Cell("Charge", i => i.Power.ChargePct is { } charge ? new($"{charge:0.#} %", i.Power.Limiting ? Red : Green) : new("No batteries", Muted));
+
+        // ---- chips and problems
+        var aim = Text(true);
+        var path = Text(true);
+        Border Chip(TextBlock text) => new()
         {
-            string r = reason.ToLowerInvariant();
-            return r switch
-            {
-                _ when r.Contains("simulation paused") => "Paused",
-                _ when r.Contains("tx switched off") => "TX off",
-                _ when r.Contains("rx switched off") => "RX off",
-                _ when r.Contains("incomplete or damaged") => "Damaged",
-                _ when r.Contains("static grids") => "Grid not static",
-                _ when r.Contains("require survival") => "Not Survival",
-                _ when r.Contains("owner") => "Owner mismatch",
-                _ when r.Contains("share one electrical network") => "Same network",
-                _ when r.Contains("at least 3 m") => "Too close",
-                _ when r.Contains("within") && r.Contains("optical path") => "Out of range",
-                _ when r.Contains("attached to grid") => "TX grid attached",
-                _ when r.Contains("tx operating power lost") => "TX power lost",
-                _ when r.Contains("rx operating power lost") => "RX power lost",
-                _ when r.Contains("tx operating power") => "TX needs power",
-                _ when r.Contains("rx operating power") => "RX needs power",
-                _ when r.Contains("operating power") => "Needs power",
-                _ when r.Contains("aligning") => "Aligning",
-                _ when r.Contains("obstructed") => "Path blocked",
-                _ when r.Contains("line-of-sight query") => "No path data",
-                _ when r.Contains("faulted") => "Fault, toggle TX",
-                _ when r.Contains("retiring") => "Stopping",
-                _ when r.Contains("conveyor") => "No conveyor",
-                _ when r.Contains("optical centres overlap") => "Too close",
-                _ when r.Contains("watchdog") => "Safety unavailable",
-                _ => reason
-            };
-        }
-
-        Group("LINK", Role.Both);
-        Row("Status", i =>
+            Child = text, Padding = new Thickness(9, 3), CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 6, 0),
+            Background = new SolidColorBrush(Color.Parse("#26FFFFFF"))
+        };
+        var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0), Children = { Chip(aim), Chip(path) } };
+        var problem = Text(true, brush: Red);
+        problem.TextWrapping = TextWrapping.Wrap;
+        var problemCard = new Border
         {
-            string c = Brief(i.Link.Connection);
-            if (c == "Connected") return new("● Connected", Green);
-            if (!i.Paired) return new("○ Unpaired", Muted);
-            if (c is "TX off" or "RX off") return new("○ " + c, Muted);
-            if (c is "Paired" or "Starting" or "Paused" or "Aligning" or "Stopping" or "Needs power" or "TX needs power" or "RX needs power")
-                return new("● " + Short(c), Amber);
-            return new("✗ " + Short(c), Red);
-        });
-        Row("To", i => i.Paired ? Plain(Short(i.Partner)) : new("None", Muted), Role.Tx);
-        Row("From", i => i.Paired ? Plain(Short(i.Partner)) : new("None", Muted), Role.Rx);
-        Row("Range", i => double.IsFinite(i.Link.Distance) ? Plain(Units.Distance((decimal)i.Link.Distance)) : new("-", Muted));
-        Row("Aim", i => i.Link.Alignment == "Aligned" ? new("✓ Aligned", Green) : i.Link.Alignment == "Unavailable" ? new("-", Muted) : new("… " + Short(Brief(i.Link.Alignment)), Amber));
-        Row("Path", i => i.Link.Path switch
-        {
-            "Clear" => new("✓ Clear", Green), "Blocked" => new("✗ Blocked", Red), _ => new("-", Muted)
-        });
+            Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(9, 7), CornerRadius = new CornerRadius(8),
+            Background = new SolidColorBrush(Color.Parse("#3A1B1B")), Child = problem, IsVisible = false
+        };
 
-        Group("OPERATING POWER", Role.Both);
-        Row("Mode", i => Mode(Own(i)));
-        Row("Max", i => Plain(Units.Power(i.Transmitter
-            ? FundedLink.Balance.TxActiveRaw(double.IsFinite(i.Link.Distance) ? (decimal)i.Link.Distance : FundedLink.Balance.MinDistanceM)
-            : FundedLink.Balance.RxActiveRaw)));
-        Row("Asked", i => Required(i) > 0 ? Plain(Units.Power(Required(i))) : new("0", Muted));
-        Row("Got", i => Required(i) == 0 ? new("0", Muted)
-            : Supplied(i) >= Required(i) ? new($"✓ {Units.Power(Supplied(i))}", Green)
-            : new($"✗ {Units.Power(Supplied(i))} of {Units.Power(Required(i))}", Red));
-
-        Group("TRANSMIT ▲", Role.Tx);
-        Row("Draw", i => i.Power.TxDraw > 0 ? new(Units.Power(i.Power.TxDraw), Green) : new("0", Muted));
-        Row("Total", i => Plain(Units.Power(Supplied(i) + i.Power.TxDraw)));
-        Row("Eff.", i => Plain(Units.Percent(Fx.Dec(i.Power.Efficiency))));
-        Row("Loss", i => i.Power.LossPower > 0 ? new(Units.Power(i.Power.LossPower), Amber) : new("0", Muted));
-        Row("Limit", i => Plain(Units.Power(i.Power.Rated)));
-
-        Group("RECEIVE ▼", Role.Rx);
-        Row("Gross", i => i.Power.RxGross > 0 ? new(Units.Power(i.Power.RxGross), Green) : new("0", Muted));
-        Row("Net", i => Plain(Units.Power(i.Power.RxGross - Supplied(i))));
-        Row("Eff.", i => Plain(Units.Percent(Fx.Dec(i.Power.Efficiency))));
-
-        // One transfer session: restarts on every (re)activation, zero while no transfer runs.
-        Group("SESSION", Role.Both);
-        Row("Time", i => i.Power.SessionTicks > 0 ? new(Units.Duration(i.Power.SessionTicks), Green) : new("-", Muted));
-        Row("Sent", i => i.Power.SessionTicks > 0 ? Plain(Units.Energy(i.Power.EnergyTx)) : new("-", Muted), Role.Tx);
-        Row("Lost", i => i.Power.SessionTicks > 0 ? Plain(Units.Energy(i.Power.EnergyLoss)) : new("-", Muted), Role.Tx);
-        Row("Got", i => i.Power.SessionTicks > 0 ? Plain(Units.Energy(i.Power.EnergyRx)) : new("-", Muted), Role.Rx);
-
-        Group("BATTERY GUARD", Role.Tx);
-        Row("Mode", i => !i.Power.Settings.ProtectBattery ? new("○ Off", Muted)
-            : i.Power.Limiting ? new("▼ Limiting", Red) : new("● Active", Green));
-        Row("Min", i => i.Power.Settings.ProtectBattery ? Plain($"{i.Power.Settings.MinBatteryPct:0} %") : new("-", Muted));
-        Row("Charge", i => !i.Power.Settings.ProtectBattery ? new("-", Muted)
-            : i.Power.ChargePct is { } charge ? new($"{charge:0.#} %", i.Power.Limiting ? Red : Green) : new("No batteries", Muted));
-
-        Group("DIAGNOSTICS", Role.Both);
-        Row("Status", i =>
-        {
-            var found = new List<string>();
-            if (Own(i) is OpState.Starting or OpState.Starved && (i.Transmitter ? i.Power.TxDiagnostic : i.Power.RxDiagnostic) is { } own)
-                found.Add($"{(i.Transmitter ? "TX" : "RX")}: {own}");
-            if ((i.Transmitter ? i.Power.RxDiagnostic : i.Power.TxDiagnostic) is { } other &&
-                (i.Transmitter ? i.Power.RxOp : i.Power.TxOp) is OpState.Starting or OpState.Starved)
-                found.Add($"{(i.Transmitter ? "RX" : "TX")}: {other}");
-            if (i.Transmitter && i.Power.Limiting)
-                found.Add("Battery low");
-            if (i.Power.Fault is not null)
-                found.Add("Link fault, toggle TX");
-            return found.Count == 0 ? new("✓ OK", Green) : new("✗ " + string.Join("\n✗ ", found), Red);
-        });
-
-        var panel = new StackPanel { IsVisible = false };
-        Grid.SetIsSharedSizeScope(panel, true);
-        foreach (var (group, _) in groups)
-            panel.Children.Add(group);
+        var panel = new StackPanel { IsVisible = false, Margin = new Thickness(0, 0, 0, 16) };
+        panel.Children.Add(header);
+        panel.Children.Add(partnerCard);
+        panel.Children.Add(powerBox);
+        foreach (var (box, _) in sections)
+            panel.Children.Add(box);
+        panel.Children.Add(chips);
+        panel.Children.Add(problemCard);
         scroll.Content = null;
         scroll.Content = new StackPanel { Children = { items, panel } };
 
         EntityId selected = default;
         Session? server = null;
         var reply = new Mailbox();
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         bool loggedSelection = false, loggedInfo = false;
-        timer.Tick += (_, _) => Refresh();
+        IBrush? shownState = null, shownPartner = null;
+        bool transmitterShown = true;
         Action? unwatch = null;
+        timer.Tick += (_, _) => Refresh();
+
         void Begin()
         {
             unwatch?.Invoke();
             unwatch = WatchSelection(__instance, Refresh);
+            // Sizes follow the native rows so the area matches the panel's own scale.
+            if (items.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault(t => t.FontSize > 0) is { } native)
+            {
+                foreach (var text in small) text.FontSize = native.FontSize * 0.8;
+                foreach (var text in big) text.FontSize = native.FontSize * 1.1;
+            }
             Refresh();
             timer.Start();
         }
@@ -994,25 +1080,84 @@ internal static class WirelessPairing
             panel.IsVisible = info is not null;
             if (info is not null)
             {
-                foreach (var (group, groupRole) in groups)
-                    group.IsVisible = groupRole == Role.Both || (groupRole == Role.Tx) == info.Transmitter;
-                foreach (var (host, value, rowRole, text) in rows)
+                if (transmitterShown != info.Transmitter || shownState is null)
                 {
-                    bool visible = rowRole == Role.Both || (rowRole == Role.Tx) == info.Transmitter;
-                    if (host.IsVisible != visible)
-                        host.IsVisible = visible;
-                    if (visible)
+                    transmitterShown = info.Transmitter;
+                    icon.Data = Geometry.Parse(info.Transmitter ? TxIcon : RxIcon);
+                    partnerIcon.Data = Geometry.Parse(info.Transmitter ? RxIcon : TxIcon);
+                }
+                var head = HeaderState(info);
+                SetText(name, info.Name);
+                SetText(grid, info.Grid);
+                SetText(state, head.Text);
+                if (!ReferenceEquals(shownState, head.Brush))
+                {
+                    shownState = head.Brush;
+                    state.Foreground = head.Brush;
+                    icon.Stroke = head.Brush;
+                    iconBox.Background = Wash(head.Brush!);
+                }
+                var partnerBrush = PartnerBrush(info);
+                SetText(partnerName, info.Paired ? info.Partner : "Not paired");
+                SetText(partnerGrid, info.Paired ? info.PartnerGrid : "");
+                partnerGrid.IsVisible = info.Paired;
+                SetText(distance, double.IsFinite(info.Link.Distance) && info.Paired ? Units.Distance((decimal)info.Link.Distance) : "");
+                if (!ReferenceEquals(shownPartner, partnerBrush))
+                {
+                    shownPartner = partnerBrush;
+                    partnerIcon.Stroke = partnerBrush;
+                }
+
+                long required = Required(info), got = Supplied(info);
+                bool full = required > 0 && got >= required;
+                var powerBrush = required == 0 ? Muted : full ? Green : Red;
+                SetText(powerValue, required == 0 ? "0" : $"{Units.Power(got)} / {Units.Power(required)}");
+                powerValue.Foreground = powerBrush;
+                bar.Value = required == 0 ? 0 : Math.Min(100, got * 100.0 / required);
+                bar.Foreground = powerBrush;
+
+                foreach (var (box, visible) in sections)
+                    box.IsVisible = visible(info);
+                foreach (var (host, value, visible, text) in cells)
+                {
+                    bool show = visible(info);
+                    if (host.IsVisible != show)
+                        host.IsVisible = show;
+                    if (show)
                     {
                         var shown = text(info);
                         SetText(value, shown.Text);
                         if (!ReferenceEquals(value.Tag, shown.Brush))
                         {
                             value.Tag = shown.Brush;
-                            if (shown.Brush is null) value.ClearValue(TextBlock.ForegroundProperty);   // the theme's own text colour
+                            if (shown.Brush is null) value.ClearValue(TextBlock.ForegroundProperty);
                             else value.Foreground = shown.Brush;
                         }
                     }
                 }
+
+                string aimText = info.Link.Alignment;
+                var aimShown = aimText == "Aligned" ? new Val("✓ Aimed", Green) : aimText == "Unavailable" ? new("- Aim", Muted) : new("… Aiming", Amber);
+                var pathShown = info.Link.Path switch { "Clear" => new Val("✓ Clear", Green), "Blocked" => new("✗ Blocked", Red), _ => new("- Path", Muted) };
+                SetText(aim, aimShown.Text); aim.Foreground = aimShown.Brush;
+                SetText(path, pathShown.Text); path.Foreground = pathShown.Brush;
+
+                var found = new List<string>();
+                string role = info.Transmitter ? "TX" : "RX", other = info.Transmitter ? "RX" : "TX";
+                var own = Own(info);
+                if (own is OpState.Starting or OpState.Starved && Supplied(info) == 0 && Required(info) > 0)
+                    found.Add($"{role} grid cannot supply {Units.Power(Required(info))}");
+                var otherOp = info.Transmitter ? info.Power.RxOp : info.Power.TxOp;
+                bool otherSupplied = info.Transmitter ? info.Power.RxSupplied : info.Power.TxSupplied;
+                long otherRequired = info.Transmitter ? info.Power.RxRequired : info.Power.TxRequired;
+                if (otherOp is OpState.Starting or OpState.Starved && !otherSupplied && otherRequired > 0)
+                    found.Add($"{other} grid cannot supply {Units.Power(otherRequired)}");
+                if (info.Transmitter && info.Power.Limiting)
+                    found.Add("Battery below minimum");
+                if (info.Power.Fault is not null)
+                    found.Add("Link fault, toggle TX");
+                SetText(problem, found.Count == 0 ? "" : "✗ " + string.Join("\n✗ ", found));
+                problemCard.IsVisible = found.Count > 0;
             }
             if (server is not null && selected != default)
                 Requests.Enqueue(new Request(server, selected, null, reply) { Info = true });
