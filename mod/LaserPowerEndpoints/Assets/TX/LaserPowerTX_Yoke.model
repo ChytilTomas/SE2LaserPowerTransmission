@@ -56,7 +56,7 @@
     "SnapToGrid": false,
     "SuggestedModelSize": null,
     "CollisionShapesAsset": {
-      "AssetReference": null,
+      "AssetReference": "{G}67c6279e-2cba-57d3-9319-52cfd541e8cd",
       "GroupsByFracture": [],
       "GeneratePreciseCollider": true
     }

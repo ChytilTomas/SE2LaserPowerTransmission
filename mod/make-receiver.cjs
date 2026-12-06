@@ -504,7 +504,7 @@ for(const [suffix,geometry] of groups) {
   if(part){
     const model=doc.$Value;
     model.SuggestedModelSize=null;
-    model.CollisionShapesAsset={AssetReference:null,GroupsByFracture:[],GeneratePreciseCollider:true};
+    model.CollisionShapesAsset={AssetReference:'{G}'+read(path.join(source,asset,'RX',name+suffix+'_collision.gltf.meta')).$Value.AssetID,GroupsByFracture:[],GeneratePreciseCollider:true};
     model.GeometryAssets[0].AssetReference='{G}'+id;
     model.GeometryAssets[0].Transformations.Translation={X:0,Y:0,Z:0};
   }
