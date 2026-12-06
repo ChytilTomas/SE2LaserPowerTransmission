@@ -40,6 +40,7 @@ internal static class PureChecks
         Controller();
         Topology();
         Console.WriteLine($"PASS | pure ledger, controller and topology | {Check.Count} assertions");
+        BalancePure.Run();
     }
 
     private static void Arithmetic()
@@ -71,7 +72,7 @@ internal static class PureChecks
         // Startup: zero buffer advertises zero output and requests the refill.
         var w = l.Settle(1, 0, 0, true, true, true);
         Check.Equal(0, w.Cap ?? l.CapWritten, "startup cap zero");
-        Check.True(w.Demand is > 0 && w.Demand <= cfg.MaxDemand, "startup demand requested");
+        Check.True(w.Demand is > 0 && w.Demand <= cfg.MaxDemandRefill, "startup demand requested");
         // Credit arrives one tick later; cap only after the buffer covers the reserve.
         long seq = 2;
         long ptx = l.DemandWritten, prx = 0;

@@ -62,6 +62,11 @@ internal sealed record FundedConfig(long RatedRaw, long EfficiencyRaw)
     public long Step => Math.Max(1, RatedRaw / 100);
     /// <summary>TX never requests more than rated output divided by efficiency.</summary>
     public long MaxDemand => DivCeil(RatedRaw, EfficiencyRaw);
+    /// <summary>
+    /// While the buffer refills the TX may exceed that by 2%. Without headroom a link at its rated output cannot rebuild
+    /// the buffer (credit rounds below the frame it pays out): it settles on the Low mark and the RX cap flickers (seen at 50 MW).
+    /// </summary>
+    public long MaxDemandRefill => DivCeil(RatedRaw + RatedRaw / 50, EfficiencyRaw);
 
     /// <summary>TX link consumer: adaptive, consumer priority 0 (served after every prioritised consumer).</summary>
     public const ushort TxConsumerPriority = 0;
@@ -94,7 +99,8 @@ internal readonly record struct FundedWrites(long? Cap, long? Demand);
 /// </summary>
 internal sealed class FundedLedger(FundedConfig config)
 {
-    public readonly FundedConfig Config = config;
+    /// <summary>Rated output and efficiency; both may change while the link runs (output limit, distance).</summary>
+    public FundedConfig Config { get; private set; } = config;
     public FundedMode Mode { get; private set; } = FundedMode.Idle;
     public string? FaultReason { get; private set; }
 
@@ -129,12 +135,18 @@ internal sealed class FundedLedger(FundedConfig config)
     public bool NeedsNodes => Mode != FundedMode.Idle;
 
     /// <summary>
+    /// Apply a new rated output and efficiency. Safe at any time: credit always uses the efficiency of its own tick,
+    /// the debit is exact, so the identity holds across changes. Buffer thresholds follow the new rated output.
+    /// </summary>
+    public void Reconfigure(FundedConfig next) => Config = next;
+
+    /// <summary>
     /// Settle the publication of simulation tick <paramref name="seq"/> and decide the next node writes.
     /// creditable: the tick's jobs surely ran (unpaused at both brackets). debitable: they may have run.
     /// rxPresent=false means the RX node vanished unexpectedly: the last observed flow is debited once.
     /// </summary>
     public FundedWrites Settle(long seq, long ptx, long prx, bool creditable, bool debitable, bool wantActive,
-        bool rxPresent = true, bool byWatchdog = false)
+        bool rxPresent = true, bool byWatchdog = false, bool txAllowed = true)
     {
         if (seq <= SettledSeq)
             throw new InvalidOperationException($"publication {seq} settled twice (last {SettledSeq})");
@@ -200,7 +212,7 @@ internal sealed class FundedLedger(FundedConfig config)
             Mode = FundedMode.Active;
             _quietTicks = 0;
         }
-        return Control(prx);
+        return Control(prx, txAllowed);
     }
 
     /// <summary>
@@ -274,7 +286,7 @@ internal sealed class FundedLedger(FundedConfig config)
         return default;
     }
 
-    private FundedWrites Control(long prx)
+    private FundedWrites Control(long prx, bool txAllowed)
     {
         var c = Config;
         // RX cap: funded production only (converter rule), never above rated.
@@ -294,10 +306,11 @@ internal sealed class FundedLedger(FundedConfig config)
             demand = need + FundedConfig.DivCeil(Fx.FlowCeil(c.Target - Buffer, c.MaxDemand), c.EfficiencyRaw);
         else if (_drain)
             demand = need - Fx.FlowFloor(Buffer - c.Target, c.MaxDemand);
-        demand = Math.Clamp(demand, 0, c.MaxDemand);
+        demand = Math.Clamp(demand, 0, _refill ? c.MaxDemandRefill : c.MaxDemand);
+        if (!txAllowed) demand = 0;   // battery protection: the buffer drains to its reserve, nothing is drawn
         long? write = null;
         if (demand != DemandWritten &&
-            (Math.Abs(demand - DemandWritten) >= c.Step || outside || demand == 0 || demand == c.MaxDemand))
+            (Math.Abs(demand - DemandWritten) >= c.Step || outside || demand == 0 || demand == c.MaxDemand || demand == c.MaxDemandRefill))
             write = SetDemand(demand);
         return new(cap, write);
     }

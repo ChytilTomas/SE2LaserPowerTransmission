@@ -72,6 +72,8 @@ internal sealed class WirelessLink(Guid id)
         // No conveyor link exists, so TX attachment, construction and stock-link restrictions are not applied.
         // Separation is checked every settlement by the funded link's same-network and cycle guard.
         FundedLink.Declare(feature);
+        _rangeMetres = (int)FundedLink.Balance.MaxDistanceM;
+        Log.Write($"Funded link maximum range (balance): {_rangeMetres} m.");
 #else
         feature.Prefix(typeof(CubeGridComponent), "GridsConnectionChanged", typeof(WirelessLink), nameof(BeforeGridConnection));
         feature.Prefix(typeof(ConveyorSystemComponent), "OnBlocksChanged", typeof(WirelessLink), nameof(BeforeBlocksChanged));
@@ -132,12 +134,7 @@ internal sealed class WirelessLink(Guid id)
             if (!Links.TryGetValue(key, out var link))
                 Links.Add(key, link = new WirelessLink(key));
             link.Update(server, tx, rx, paused);
-#if DIRECTIONAL_POWER
-            Statuses[key] = new WirelessPairing.Status(link._status, link._distance, link._alignment, link._obstruction,
-                FundedLink.PowerText(key));
-#else
             Statuses[key] = new WirelessPairing.Status(link._status, link._distance, link._alignment, link._obstruction);
-#endif
         }
         foreach (var endpoint in Endpoints.Values)
             StatusIndicators.Set(WirelessPairing.Id(endpoint), endpoint.Data.GetWorldTransform().Position, IndicatorState(endpoint),
@@ -145,7 +142,7 @@ internal sealed class WirelessLink(Guid id)
         OpticalTracking.Publish(server.Scene, Endpoints.Values, paused);
 #if DIRECTIONAL_POWER
         // Last: an injected settlement throw must not skip status lights or optics.
-        FundedLink.Tick(server, paused);
+        FundedLink.Tick(server, paused, Endpoints.Values);
 #endif
     }
 
@@ -258,6 +255,12 @@ internal sealed class WirelessLink(Guid id)
         _obstruction = "Clear";
         LaserBeam.ClearObstruction(id);   // the red diagnostic beam ends the moment LOS is restored
         if (trackingWait is not null) { Wait(trackingWait); return; }
+#if DIRECTIONAL_POWER
+        // Both endpoints need their local operating power before the link starts, and again after a shutdown.
+        FundedLink.RequestActive(tx, rx, distance);
+        if (FundedLink.OperatingWait(tx, rx) is { } power)
+        { Wait(power); return; }
+#endif
         var wanted = new Edge(server, txSystem, a, rxSystem, b, tx.Entity, rx.Entity);
         if (_active is not null && _active != wanted)
             Disconnect("selected endpoint or conveyor node changed");

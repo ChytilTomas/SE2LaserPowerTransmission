@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Electrical/FundedLedger.cs" Link="FundedLedger.cs" />
+    <Compile Include="../../Electrical/LinkBalance.cs" Link="LinkBalance.cs" />
     <Reference Include="$(Game2Dir)/Game2.Simulation.dll;$(Game2Dir)/VRage.DCS.dll;$(Game2Dir)/VRage.Library.dll">
       <Private>false</Private>
     </Reference>

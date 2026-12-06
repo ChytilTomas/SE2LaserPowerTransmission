@@ -1,7 +1,9 @@
 # Build the wireless prototype plugin into a staging folder; deployment stays separate.
-# -DirectionalPower builds the experimental funded link into bin\Build\DirectionalPowerPrototype.
-param([string]$Configuration = 'Debug', [switch]$DirectionalPower)
+# Default: the directional funded link (primary prototype) into bin\Build\DirectionalPowerPrototype.
+# -ConveyorLink builds the old conveyor-link prototype into bin\Build\WirelessOnePlate. -DirectionalPower is accepted and is the default.
+param([string]$Configuration = 'Debug', [switch]$DirectionalPower, [switch]$ConveyorLink)
 $ErrorActionPreference = 'Stop'
+$DirectionalPower = -not $ConveyorLink
 $repo = $PSScriptRoot
 $name = 'SE2LaserPowerTransmission'
 $props = Join-Path $repo 'Game2Dir.local.props'

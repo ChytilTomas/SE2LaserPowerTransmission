@@ -5,7 +5,9 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
+using Keen.Game2.Client.UI.Library.Controls.ContentControls;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Keen.Game2.Client.UI.TerminalScreen.ControlPanel;
@@ -23,6 +25,9 @@ using Keen.VRage.DCS.Components;
 using Keen.VRage.Library.Localization;
 using Keen.VRage.Multiplayer.SecureIds;
 using SE2Core;
+#if DIRECTIONAL_POWER
+using SE2LaserPowerTransmission.Electrical;
+#endif
 
 namespace SE2LaserPowerTransmission.Game;
 
@@ -38,19 +43,34 @@ internal static class WirelessPairing
         internal readonly ConcurrentDictionary<(Guid Endpoint, Guid Peer), byte> ReleasedPairs = new();
     }
     private sealed record PairId(Guid Id, Guid Peer, bool Transmitter);
-    private sealed record Request(Session Server, EntityId Block, Guid? Receiver, Mailbox Reply);
-    private sealed class Mailbox { internal TerminalState? State; }
+    private sealed record Request(Session Server, EntityId Block, Guid? Receiver, Mailbox Reply)
+    {
+#if DIRECTIONAL_POWER
+        /// <summary>New TX options from the configuration area (null = none).</summary>
+        internal TxSettings? Settings { get; init; }
+        /// <summary>The information panel asks for live telemetry only; no pairing or settings change.</summary>
+        internal bool Info { get; init; }
+#endif
+    }
+    private sealed class Mailbox
+    {
+        internal TerminalState? State;
+#if DIRECTIONAL_POWER
+        internal InfoState? Info;
+#endif
+    }
     private sealed record Receiver(Guid Id, string Label)
     {
         public override string ToString() => Label;
     }
 
-    private sealed record TerminalState(bool Transmitter, bool Paired, bool Owned, string Partner, Status Link, string? Error, Receiver[] Receivers);
 #if DIRECTIONAL_POWER
-    internal sealed record Status(string Connection, double Distance, string Alignment, string Path, string? Power = null)
+    private sealed record TerminalState(bool Transmitter, bool Paired, bool Owned, string Partner, Status Link, string? Error, Receiver[] Receivers, TxSettings Settings);
+    private sealed record InfoState(bool Transmitter, bool Paired, string Partner, Status Link, FundedLink.LinkInfo Power);
 #else
-    internal sealed record Status(string Connection, double Distance, string Alignment, string Path)
+    private sealed record TerminalState(bool Transmitter, bool Paired, bool Owned, string Partner, Status Link, string? Error, Receiver[] Receivers);
 #endif
+    internal sealed record Status(string Connection, double Distance, string Alignment, string Path)
     {
         internal string DistanceText => double.IsFinite(Distance) ? $"{Distance:N1} m" : "Unavailable";
     }
@@ -63,8 +83,16 @@ internal static class WirelessPairing
             args: [typeof(FunctionalBlockObjectBuilder)]);
         feature.Prefix(typeof(Session), "MarkEntityForClose", typeof(WirelessPairing), nameof(BeforeEntityClose),
             args: [typeof(Entity), typeof(bool)]);
+#if DIRECTIONAL_POWER
+        feature.Postfix(typeof(BlockControlsScreen), "InitializeComponent", typeof(WirelessPairing), nameof(AddConfig),
+            args: [typeof(bool)]);
+        // Read-only telemetry goes to the native right-hand information panel, not to the configuration area.
+        feature.Postfix(typeof(ControlPanelRightScreen), "InitializeComponent", typeof(WirelessPairing), nameof(AddInfo),
+            args: [typeof(bool)]);
+#else
         feature.Postfix(typeof(BlockControlsScreen), "InitializeComponent", typeof(WirelessPairing), nameof(AddControls),
             args: [typeof(bool)]);
+#endif
     }
 
     internal static bool IsTx(FunctionalBlockComponent block) => block.Definition.Guid == OpticalTracking.TxDefinition ||
@@ -158,6 +186,10 @@ internal static class WirelessPairing
             return;
         ____displayName = new LocalizableText(text[..marker]);
         Ids.AddOrUpdate(__instance, new(id, peer, ids[66] == 'T'));
+#if DIRECTIONAL_POWER
+        if (ids.Length > 67)
+            RestoreExtras(__instance, ids[68..].ToString());
+#else
         if (ids.Length > 67)
         {
             var angles = ids[68..];
@@ -167,13 +199,66 @@ internal static class WirelessPairing
                 float.TryParse(angles[(separator + 1)..], NumberStyles.Float, CultureInfo.InvariantCulture, out float elevation))
                 OpticalTracking.RestoreAim(__instance, new(yaw, elevation));
         }
+#endif
     }
+#if DIRECTIONAL_POWER
+    // Marker tail after the ids: ":yaw:elevation" (or ":-:-" without aim), then optional letter-tagged tokens:
+    // o = TX output limit kW, b = battery protection 0/1, m = minimum battery %, e = cumulative energy raw kJ.
+    private static void RestoreExtras(FunctionalBlockComponent block, string tail)
+    {
+        var parts = tail.Split(':');
+        int next = 0;
+        if (parts.Length >= 2 && float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float yaw) &&
+            float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float elevation))
+        {
+            OpticalTracking.RestoreAim(block, new(yaw, elevation));
+            next = 2;
+        }
+        else if (parts.Length >= 2 && parts[0] == "-")
+            next = 2;
+        var state = FundedLink.StateOf(block);
+        var settings = state.Settings;
+        for (int i = next; i < parts.Length; i++)
+        {
+            if (parts[i].Length < 2) continue;
+            string value = parts[i][1..];
+            switch (parts[i][0])
+            {
+                case 'o' when decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var output):
+                    settings = settings with { OutputKW = output }; break;
+                case 'b': settings = settings with { ProtectBattery = value == "1" }; break;
+                case 'm' when decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var minimum):
+                    settings = settings with { MinBatteryPct = minimum }; break;
+                case 'e' when long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var total):
+                    state.Cumulative = total; break;
+            }
+        }
+        state.Settings = settings.Normalize(FundedLink.Balance);
+    }
+
+    private static string Extras(FunctionalBlockComponent block)
+    {
+        var state = FundedLink.StateOf(block);
+        var s = state.Settings;
+        var inv = CultureInfo.InvariantCulture;
+        string text = IsTx(block) && state.CustomSettings
+            ? string.Create(inv, $":o{s.OutputKW}:b{(s.ProtectBattery ? 1 : 0)}:m{s.MinBatteryPct}") : "";
+        long total = Volatile.Read(ref state.Cumulative);
+        return total != 0 ? string.Create(inv, $"{text}:e{total}") : text;
+    }
+#endif
 
     private static void AfterSerialize(FunctionalBlockComponent __instance, FunctionalBlockObjectBuilder objectBuilder)
     {
         var aim = OpticalTracking.SavedAim(__instance);
+#if DIRECTIONAL_POWER
+        string extras = Extras(__instance);
+        if (!Ids.TryGetValue(__instance, out var pair) || pair.Peer == Guid.Empty && aim is null && extras.Length == 0)
+            return;
+#else
         if (!Ids.TryGetValue(__instance, out var pair) || pair.Peer == Guid.Empty && aim is null)
             return;
+#endif
         // Put metadata only in the world snapshot. Clipboard, prefab and replication serializers keep the ordinary name.
         if (!new StackTrace().GetFrames().Any(frame => frame.GetMethod() is { Name: "Serialize" } method &&
                 method.DeclaringType == typeof(WorldSessionComponent)))
@@ -181,11 +266,20 @@ internal static class WirelessPairing
         // The surviving block can be serialized before the next simulation tick.
         if (pair.Peer != Guid.Empty && IsReleased(EntityMarshal.GetSessionUnsafe(__instance.Entity), pair))
         {
+#if DIRECTIONAL_POWER
+            if (aim is null && extras.Length == 0)
+#else
             if (aim is null)
+#endif
                 return;
             pair = pair with { Peer = Guid.Empty };
         }
         string angles = aim is { } pose ? FormattableString.Invariant($":{pose.Yaw:R}:{pose.Elevation:R}") : "";
+#if DIRECTIONAL_POWER
+        if (aim is null && extras.Length != 0)
+            angles = ":-:-";
+        angles += extras;
+#endif
         objectBuilder.DisplayName = new LocalizableText(
             $"{objectBuilder.DisplayName.RawText}{SaveMarker}{pair.Id:N}:{pair.Peer:N}:{(pair.Transmitter ? "T" : "R")}{angles}]");
     }
@@ -206,6 +300,9 @@ internal static class WirelessPairing
                 !endpoints.TryGetValue(Id(block), out var registered) || !ReferenceEquals(registered, block))
             {
                 Volatile.Write(ref request.Reply.State, null);
+#if DIRECTIONAL_POWER
+                Volatile.Write(ref request.Reply.Info, null);
+#endif
                 continue;
             }
 
@@ -240,6 +337,15 @@ internal static class WirelessPairing
                     error = "Receiver unavailable or already paired";
                 peer = Peer(block);
             }
+#if DIRECTIONAL_POWER
+            if (request.Settings is { } wanted)
+            {
+                if (!owned || !transmitter)
+                    error = "Only the transmitter owner can change its settings";
+                else
+                    FundedLink.StateOf(block).Settings = wanted.Normalize(FundedLink.Balance);
+            }
+#endif
 
             endpoints.TryGetValue(peer, out var partner);
             if (partner is not null && (Peer(partner) != id || !owner.Equals(Owner(partner))))
@@ -250,6 +356,14 @@ internal static class WirelessPairing
                 : paused ? new Status("Paused", WirelessLink.Distance(block, partner), "Unavailable", "Not checked")
                 : statuses.TryGetValue(statusKey, out var current) ? current
                 : new Status("Paired", WirelessLink.Distance(block, partner), "Pending", "Not checked");
+#if DIRECTIONAL_POWER
+            if (request.Info)
+            {
+                Volatile.Write(ref request.Reply.Info, new InfoState(transmitter, peer != Guid.Empty, partner is null ? "" : Name(partner), status,
+                    FundedLink.Snapshot(transmitter ? id : peer, transmitter ? block : partner, transmitter ? partner : block, status.Distance)));
+                continue;
+            }
+#endif
             var choices = transmitter && owned && peer == Guid.Empty
                 ? endpoints.Values.Where(rx => IsRx(rx) && Peer(rx) == Guid.Empty && owner.Equals(Owner(rx)) &&
                     !ReferenceEquals(block.Grid, rx.Grid))
@@ -257,14 +371,20 @@ internal static class WirelessPairing
                     .OrderBy(item => item.Distance).ThenBy(item => item.Block.DisplayName.RawText)
                     .Select(item => new Receiver(Id(item.Block), $"{Name(item.Block)} · {item.Distance:N1} m")).ToArray()
                 : [];
+#if DIRECTIONAL_POWER
+            Volatile.Write(ref request.Reply.State, new TerminalState(transmitter, peer != Guid.Empty, owned,
+                partner is null ? "" : Name(partner), status, error, choices, FundedLink.StateOf(block).Settings));
+#else
             Volatile.Write(ref request.Reply.State, new TerminalState(transmitter, peer != Guid.Empty, owned,
                 partner is null ? "" : Name(partner), status, error, choices));
+#endif
         }
     }
 
     private static string Name(FunctionalBlockComponent block) =>
         $"{block.DisplayName.EvaluateText()} · {block.Grid.DisplayName.EvaluateText()}";
 
+#if !DIRECTIONAL_POWER
     private static void AddControls(BlockControlsScreen __instance, bool loadXaml)
     {
         if (!loadXaml || __instance.Content is not Grid grid ||
@@ -290,10 +410,6 @@ internal static class WirelessPairing
         AddDetail("Distance", distance);
         AddDetail("Alignment", alignment);
         AddDetail("Obstruction", obstruction);
-#if DIRECTIONAL_POWER
-        var power = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        AddDetail("Power", power);
-#endif
 
         var panel = new StackPanel
         {
@@ -355,9 +471,6 @@ internal static class WirelessPairing
                 distance.Text = state.Link.DistanceText;
                 alignment.Text = state.Link.Alignment;
                 obstruction.Text = state.Link.Path;
-#if DIRECTIONAL_POWER
-                power.Text = state.Link.Power ?? "Idle";
-#endif
                 details.IsVisible = state.Paired;
                 error.Text = state.Error;
                 error.IsVisible = state.Error is not null;
@@ -375,6 +488,353 @@ internal static class WirelessPairing
             Send(null);
         }
     }
+#endif
+#if DIRECTIONAL_POWER
+    private static EntityId SelectedBlock(Control view) =>
+        view.DataContext is ControlPanelViewModel vm && vm.BlockTerminalSelection.Count == 1 &&
+        vm.BlockTerminalSelection[0] is ControlPanelEntityViewModel row ? row.Model.EntityId : default;
+
+    private static void SetText(TextBlock block, string text)
+    {
+        if (block.Text != text)
+            block.Text = text;   // unchanged text never touches layout
+    }
+
+    private static readonly Type? SwitchType =
+        typeof(BlockControlsScreen).Assembly.GetType("Keen.Game2.Client.UI.Library.Controls.ContentControls.Switch");
+
+    /// <summary>The native terminal switch when available (internal type), a plain CheckBox otherwise.</summary>
+    private sealed class Toggle
+    {
+        public readonly Control Control;
+        private readonly System.Reflection.PropertyInfo? _checked;
+        public event Action? Changed;
+
+        public Toggle()
+        {
+            if (SwitchType is not null && SwitchType.GetProperty("IsChecked") is { } property &&
+                Activator.CreateInstance(SwitchType) is Control native)
+            {
+                Control = native;
+                _checked = property;
+                native.PropertyChanged += (_, e) => { if (e.Property.Name == "IsChecked") Changed?.Invoke(); };
+            }
+            else
+            {
+                var box = new CheckBox();
+                Control = box;
+                box.IsCheckedChanged += (_, _) => Changed?.Invoke();
+            }
+        }
+
+        public bool Checked
+        {
+            get => _checked is null ? ((CheckBox)Control).IsChecked == true : (bool)_checked.GetValue(Control)!;
+            set
+            {
+                if (_checked is null) ((CheckBox)Control).IsChecked = value;
+                else _checked.SetValue(Control, value);
+            }
+        }
+    }
+
+    // Configuration area: editable controls only. Pairing, TX output limit, battery protection.
+    private static void AddConfig(BlockControlsScreen __instance, bool loadXaml)
+    {
+        if (!loadXaml || __instance.Content is not Grid grid ||
+            grid.Children.OfType<ScrollViewer>().FirstOrDefault() is not { Content: Control controls } scroll)
+            return;
+
+        var balance = FundedLink.Balance;
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        var receivers = new ComboBox
+        {
+            PlaceholderText = "Select receiver", MaxDropDownHeight = 300,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        var pair = new Button { Content = "Pair receiver", Margin = new Thickness(8, 0, 0, 0) };
+        var unpair = new Button { Content = "Unpair", HorizontalAlignment = HorizontalAlignment.Left };
+        var picker = new DockPanel { Children = { pair, receivers } };
+        DockPanel.SetDock(pair, Dock.Right);
+
+        var output = new SliderControl
+        {
+            Minimum = (double)balance.MinOutputKW, Maximum = (double)balance.MaxGrossRxKW,
+            Increment = (double)balance.OutputStepKW, Value = (double)balance.MaxGrossRxKW
+        };
+        var outputValue = new TextBlock();
+        var protect = new Toggle();
+        var minimum = new SliderControl { Minimum = 5, Maximum = 95, Increment = 5, Value = (double)balance.DefaultMinBatteryPct };
+        var minimumValue = new TextBlock();
+        var settings = new StackPanel
+        {
+            IsVisible = false, Spacing = 6,
+            Children =
+            {
+                Labelled("Maximum transmission output", outputValue), output,
+                Labelled("Battery protection", protect.Control),
+                Labelled("Minimum battery charge", minimumValue), minimum
+            }
+        };
+
+        static DockPanel Labelled(string label, Control value)
+        {
+            var title = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
+            value.HorizontalAlignment = HorizontalAlignment.Right;
+            value.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(value, Dock.Right);
+            return new DockPanel { Children = { value, title } };
+        }
+
+        var panel = new StackPanel
+        {
+            IsVisible = false, Spacing = 8, Margin = new Thickness(0, 4, 10, 16),
+            Children = { picker, unpair, error, settings }
+        };
+
+        scroll.Content = null;
+        scroll.Content = new StackPanel { Children = { panel, controls } };
+
+        EntityId selected = default;
+        Session? server = null;
+        var reply = new Mailbox();
+        bool syncing = false;
+        long lastEdit = 0;
+        var commit = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        timer.Tick += (_, _) => Refresh();
+        commit.Tick += (_, _) => { commit.Stop(); SendSettings(); };
+        __instance.AttachedToVisualTree += (_, _) => { Refresh(); timer.Start(); };
+        __instance.DetachedFromVisualTree += (_, _) => { timer.Stop(); commit.Stop(); panel.IsVisible = false; };
+        pair.Click += (_, _) => { if (receivers.SelectedItem is Receiver choice) Send(choice.Id); };
+        unpair.Click += (_, _) => Send(Guid.Empty);
+        output.PropertyChanged += (_, e) => { if (e.Property == SliderControl.ValueProperty) Edited(); };
+        minimum.PropertyChanged += (_, e) => { if (e.Property == SliderControl.ValueProperty) Edited(); };
+        protect.Changed += Edited;
+
+        void Send(Guid? choice)
+        {
+            if (server is not null && selected != default)
+                Requests.Enqueue(new Request(server, selected, choice, reply));
+        }
+
+        TxSettings Current() => new(balance.SnapOutput((decimal)output.Value), protect.Checked, decimal.Round((decimal)minimum.Value));
+
+        void Show()
+        {
+            var current = Current();
+            SetText(outputValue, Units.PowerKw(current.OutputKW));
+            SetText(minimumValue, $"{current.MinBatteryPct:0} %");
+            minimum.IsEnabled = protect.Checked;
+        }
+
+        // Sliders move continuously; one request goes out 250 ms after the last change.
+        void Edited()
+        {
+            if (syncing) return;
+            lastEdit = Stopwatch.GetTimestamp();
+            commit.Stop();
+            commit.Start();
+            Show();
+        }
+
+        void SendSettings()
+        {
+            if (server is not null && selected != default)
+                Requests.Enqueue(new Request(server, selected, null, reply) { Settings = Current() });
+        }
+
+        void Refresh()
+        {
+            var nextServer = Sessions.Server;
+            EntityId next = SelectedBlock(__instance);
+            if (server != nextServer || selected != next)
+            {
+                server = nextServer;
+                selected = next;
+                reply = new Mailbox();
+                receivers.ItemsSource = null;
+                lastEdit = 0;
+            }
+            var state = Volatile.Read(ref reply.State);
+            panel.IsVisible = state is not null;
+            if (state is not null)
+            {
+                error.Text = state.Error;
+                error.IsVisible = state.Error is not null;
+                picker.IsVisible = state.Transmitter && state.Owned && !state.Paired;
+                unpair.IsVisible = state.Owned && state.Paired;
+                if (!receivers.IsDropDownOpen && (receivers.ItemsSource is not Receiver[] old ||
+                    !old.SequenceEqual(state.Receivers)))
+                {
+                    var previous = receivers.SelectedItem as Receiver;
+                    receivers.ItemsSource = state.Receivers;
+                    receivers.SelectedItem = state.Receivers.FirstOrDefault(item => item.Id == previous?.Id);
+                }
+                pair.IsEnabled = receivers.SelectedItem is Receiver;
+
+                settings.IsVisible = state.Transmitter;
+                settings.IsEnabled = state.Owned;
+                bool editing = commit.IsEnabled || lastEdit != 0 && Stopwatch.GetElapsedTime(lastEdit).TotalSeconds < 1.5;
+                if (state.Transmitter && !editing)
+                {
+                    syncing = true;
+                    try
+                    {
+                        if (Math.Abs(output.Value - (double)state.Settings.OutputKW) > 0.5) output.Value = (double)state.Settings.OutputKW;
+                        if (Math.Abs(minimum.Value - (double)state.Settings.MinBatteryPct) > 0.5) minimum.Value = (double)state.Settings.MinBatteryPct;
+                        if (protect.Checked != state.Settings.ProtectBattery) protect.Checked = state.Settings.ProtectBattery;
+                    }
+                    finally { syncing = false; }
+                    Show();
+                }
+            }
+            Send(null);
+        }
+    }
+
+    private enum Role { Both, Tx, Rx }
+
+    // Information area: all read-only telemetry, in the native right-hand panel under the stock block status.
+    private static void AddInfo(ControlPanelRightScreen __instance, bool loadXaml)
+    {
+        if (!loadXaml ||
+            __instance.GetLogicalDescendants().OfType<ScrollViewer>().FirstOrDefault(view => view.Content is ItemsControl) is not
+            { Content: ItemsControl items } scroll)
+            return;
+
+        var groups = new List<(StackPanel Box, Role Role)>();
+        var rows = new List<(StackPanel Host, TextBlock Value, Role Role, Func<InfoState, string> Text)>();
+        StackPanel? box = null;
+        var role = Role.Both;
+
+        void Group(string title, Role groupRole)
+        {
+            role = groupRole;
+            box = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+            var header = new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 2) };
+            header.Classes.Add("ResourceInfo");
+            box.Children.Add(header);
+            groups.Add((box, groupRole));
+        }
+
+        void Row(string label, Func<InfoState, string> text, Role? rowRole = null)
+        {
+            var name = new TextBlock { Text = label };
+            var value = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            name.Classes.Add("ResourceInfo");
+            value.Classes.Add("ResourceInfo");
+            var host = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { name, value } };
+            box!.Children.Add(host);
+            rows.Add((host, value, rowRole ?? role, text));
+        }
+
+        static string Mode(OpState state) => state switch
+        {
+            OpState.Off => "Off", OpState.Standby => "Standby", OpState.Starting => "Starting",
+            OpState.Running => "Active", _ => "Shut down, insufficient power"
+        };
+        static OpState Own(InfoState i) => i.Transmitter ? i.Power.TxOp : i.Power.RxOp;
+        static long Required(InfoState i) => i.Transmitter ? i.Power.TxRequired : i.Power.RxRequired;
+        static long Supplied(InfoState i) => (i.Transmitter ? i.Power.TxSupplied : i.Power.RxSupplied) ? Required(i) : 0;
+
+        Group("Link", Role.Both);
+        Row("Connection:", i => i.Link.Connection);
+        Row("Paired receiver:", i => i.Paired ? i.Partner : "None", Role.Tx);
+        Row("Paired transmitter:", i => i.Paired ? i.Partner : "None", Role.Rx);
+        Row("Distance:", i => double.IsFinite(i.Link.Distance) ? Units.Distance((decimal)i.Link.Distance) : "Unavailable");
+        Row("Alignment:", i => i.Link.Alignment);
+        Row("Line of sight:", i => i.Link.Path);
+
+        Group("Operating power", Role.Both);
+        Row("State:", i => Mode(Own(i)));
+        Row("Required:", i => Units.Power(Required(i)));
+        Row("Supplied:", i => Units.Power(Supplied(i)));
+
+        Group("Transmission", Role.Tx);
+        Row("Power draw:", i => Units.Power(i.Power.TxDraw));
+        Row("Total consumption:", i => Units.Power(Supplied(i) + i.Power.TxDraw));
+        Row("Efficiency:", i => Units.Percent(Fx.Dec(i.Power.Efficiency)));
+        Row("Losses:", i => Units.Power(i.Power.LossPower));
+        Row("Configured maximum output:", i => Units.Power(i.Power.Rated));
+
+        Group("Reception", Role.Rx);
+        Row("Gross received power:", i => Units.Power(i.Power.RxGross));
+        Row("Net power to local grid:", i => Units.Power(i.Power.RxGross - Supplied(i)));
+        Row("Efficiency:", i => Units.Percent(Fx.Dec(i.Power.Efficiency)));
+
+        Group("Energy", Role.Both);
+        Row("Cumulative transmitted:", i => Units.Energy(i.Power.EnergyTx), Role.Tx);
+        Row("Cumulative losses (session):", i => Units.Energy(i.Power.EnergyLoss), Role.Tx);
+        Row("Cumulative received:", i => Units.Energy(i.Power.EnergyRx), Role.Rx);
+
+        Group("Battery protection", Role.Tx);
+        Row("Status:", i => !i.Power.Settings.ProtectBattery ? "Off"
+            : i.Power.Limiting ? "Limiting, transmission draw stopped" : "Active");
+        Row("Minimum charge:", i => i.Power.Settings.ProtectBattery ? $"{i.Power.Settings.MinBatteryPct:0} %" : "-");
+        Row("Network charge:", i => !i.Power.Settings.ProtectBattery ? "-"
+            : i.Power.ChargePct is { } charge ? $"{charge:0.#} %" : "No batteries");
+
+        Group("Diagnostics", Role.Both);
+        Row("Insufficient power:", i =>
+        {
+            var found = new List<string>();
+            if (Own(i) is OpState.Starting or OpState.Starved && (i.Transmitter ? i.Power.TxDiagnostic : i.Power.RxDiagnostic) is { } own)
+                found.Add($"this {(i.Transmitter ? "transmitter" : "receiver")}: {own}");
+            if ((i.Transmitter ? i.Power.RxDiagnostic : i.Power.TxDiagnostic) is { } other &&
+                (i.Transmitter ? i.Power.RxOp : i.Power.TxOp) is OpState.Starting or OpState.Starved)
+                found.Add($"{(i.Transmitter ? "receiver" : "transmitter")}: {other}");
+            if (i.Transmitter && i.Power.Limiting)
+                found.Add("battery protection below minimum charge");
+            if (i.Power.Fault is { } fault)
+                found.Add($"link fault: {fault}");
+            return found.Count == 0 ? "None" : string.Join("; ", found);
+        });
+
+        var panel = new StackPanel { IsVisible = false };
+        foreach (var (group, _) in groups)
+            panel.Children.Add(group);
+        scroll.Content = null;
+        scroll.Content = new StackPanel { Children = { items, panel } };
+
+        EntityId selected = default;
+        Session? server = null;
+        var reply = new Mailbox();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        timer.Tick += (_, _) => Refresh();
+        __instance.AttachedToVisualTree += (_, _) => { Refresh(); timer.Start(); };
+        __instance.DetachedFromVisualTree += (_, _) => { timer.Stop(); panel.IsVisible = false; };
+
+        void Refresh()
+        {
+            var nextServer = Sessions.Server;
+            EntityId next = SelectedBlock(__instance);
+            if (server != nextServer || selected != next)
+            {
+                server = nextServer;
+                selected = next;
+                reply = new Mailbox();
+            }
+            var info = Volatile.Read(ref reply.Info);
+            panel.IsVisible = info is not null;
+            if (info is not null)
+            {
+                foreach (var (group, groupRole) in groups)
+                    group.IsVisible = groupRole == Role.Both || (groupRole == Role.Tx) == info.Transmitter;
+                foreach (var (host, value, rowRole, text) in rows)
+                {
+                    bool visible = rowRole == Role.Both || (rowRole == Role.Tx) == info.Transmitter;
+                    if (host.IsVisible != visible)
+                        host.IsVisible = visible;
+                    if (visible)
+                        SetText(value, text(info));
+                }
+            }
+            if (server is not null && selected != default)
+                Requests.Enqueue(new Request(server, selected, null, reply) { Info = true });
+        }
+    }
+#endif
 }
 #endif
 

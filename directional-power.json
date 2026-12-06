@@ -1,1 +1,22 @@
-{"capacityKW":5000,"efficiency":1.0,"allowFaultInjection":true}
+{
+  "allowFaultInjection": true,
+  "balance": {
+    "minRangeMetres": 3,
+    "maxRangeMetres": 50000,
+    "maxGrossRxMW": 50,
+    "txStandbyKW": 10,
+    "rxStandbyKW": 10,
+    "rxActiveKW": 50,
+    "txActiveMinKW": 250,
+    "txActiveMaxKW": 2500,
+    "efficiencyNear": 0.98,
+    "efficiencyFar": 0.85,
+    "startHoldSeconds": 1,
+    "shutdownSeconds": 0.5,
+    "recoveryHoldSeconds": 5,
+    "batteryResumeMarginPercent": 3,
+    "defaultMinBatteryPercent": 25,
+    "minOutputKW": 100,
+    "outputStepKW": 100
+  }
+}

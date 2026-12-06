@@ -138,6 +138,9 @@ internal sealed class Sim<T> : IDisposable where T : unmanaged
     public Func<long, bool> Paused = _ => false;
     public Func<long, bool> Want = _ => true;
     public Func<long, bool> SkipSettle = _ => false;
+    public Func<long, bool> TxAllowed = _ => true;
+    /// <summary>Runs last in each tick, like the adapter's operating-power step after settlement.</summary>
+    public Action<long>? AfterSettle;
     public long StopSettlementFrom = long.MaxValue;
     public bool Watchdog = true;
     public Func<long, bool> WatchdogThrows = _ => false;
@@ -224,8 +227,9 @@ internal sealed class Sim<T> : IDisposable where T : unmanaged
         if (seq < StopSettlementFrom && !SkipSettle(seq))
         {
             var (ptx, prx, present) = Observe();
-            Queue(L.Settle(seq, ptx, prx, !paused, !paused, Want(seq), present), seq + 1 + Lag);
+            Queue(L.Settle(seq, ptx, prx, !paused, !paused, Want(seq), present, txAllowed: TxAllowed(seq)), seq + 1 + Lag);
         }
+        AfterSettle?.Invoke(seq);
         if (L.Mode == FundedMode.Faulted && L.FaultReason != "settlement missed a tick" &&
             !(AllowWatchdogError && L.FaultReason!.StartsWith("watchdog error")))
             throw new InvalidOperationException($"FAIL: unexpected fault at {seq}: {L.FaultReason}");
@@ -297,6 +301,7 @@ internal static class Scenarios<T> where T : unmanaged
         BatteryModes();
         FeatureOffFaults();
         Randomized();
+        BalanceScenarios<T>.Run();
     }
 
     private static void Log(string text) => Console.WriteLine(text);
@@ -644,7 +649,7 @@ internal static class Scenarios<T> where T : unmanaged
             maxFrames = Math.Max(maxFrames, s.MaxBufferFrames100);
             runs++; ticks += s.Seq; writes += s.L.Writes; fires += s.WatchdogFires;
         }
-        Check.True(maxFrames <= 600, "random: buffer stays below 6 rated frames");
+        Check.True(maxFrames <= 650, "random: buffer stays below 6.5 rated frames");  // was 6.0; the 2% refill headroom adds a hair of overshoot
         Log($"PASS | randomized: {runs} runs, {ticks} ticks, lag 0-1, eta 0.5-1, battery modes Auto/Charge/Discharge, vanilla priorities, pauses, toggles, skipped settlements ({fires} watchdog fires) | " +
             $"0 shortfall, identity exact, max native rounding TX {maxTxDiff} / RX {maxRxDiff} raw (1e-6 kJ), max buffer {maxFrames / 100.0:0.00} frames, {writes * 60.0 / ticks:0.00} writes/s");
     }

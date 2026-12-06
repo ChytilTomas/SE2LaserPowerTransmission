@@ -2,8 +2,10 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using HarmonyLib;
+using Keen.Game2.Simulation.GameSystems.Player;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks.ResourceDistribution.Resources;
+using Keen.Game2.Simulation.WorldObjects.CubeGrids;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids.ResourceDistribution.Conveyors;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids.ResourceDistribution.Resources;
 using Keen.VRage.Core.Game.Components;
@@ -33,7 +35,11 @@ namespace SE2LaserPowerTransmission.Game;
 internal static class FundedLink
 {
     private static readonly Guid ElectricityGuid = new("bcded093-f5c0-4997-af3a-a6fbd853ad66");
-    private static FundedConfig _config = FundedConfig.Create(5000, 1m);
+    /// <summary>Gameplay balance (directional-power.json "balance"). Every value is configurable without a rebuild.</summary>
+    internal static LinkBalance Balance { get; private set; } = new();
+    /// <summary>Operating consumers sit in the native machine priority band, above the link's priority-0 draw.</summary>
+    private const ushort OperatingPriority = 7;
+    private const int BatterySampleTicks = 30;
     private static bool _allowFaultInjection;
     /// <summary>The link feature (settlement postfix). When it is off the watchdog retires and closes every node.</summary>
     internal static Feature? LinkFeature;
@@ -41,6 +47,8 @@ internal static class FundedLink
 
     private static readonly Dictionary<Guid, Link> Links = new();
     private static readonly Dictionary<Entity, DEntityContext> Nodes = new();
+    private static readonly Dictionary<Entity, Endpoint> Ends = new();
+    private static readonly ConditionalWeakTable<FunctionalBlockComponent, EndpointState> States = new();
     private static Session? _session;
     private static long _seq, _postfixSeq;
     private static bool _prefixPaused, _previousPrefixPaused, _watchdogLost, _watchdogBroken;
@@ -49,7 +57,11 @@ internal static class FundedLink
     private sealed class Link(Guid id)
     {
         public readonly Guid Id = id;
-        public readonly FundedLedger Ledger = new(_config);
+        public readonly FundedLedger Ledger = new(FundedConfig.Create(Balance.MaxGrossRxKW, Balance.EfficiencyNear));
+        public readonly BatteryGuard Guard = new();
+        public decimal? ChargePct;
+        public bool Protecting, LoggedLimiting;
+        public long NextBatterySample, SeenTx, SeenRx;
         public Entity? TxBlock, RxBlock;
         public DEntityContext? TxNode, RxNode;
         public ConveyorSystemComponent? TxSystem, RxSystem;
@@ -60,6 +72,28 @@ internal static class FundedLink
         public FundedMode LoggedMode;
     }
 
+    /// <summary>Player settings and persisted totals of one endpoint block. Written on the server thread, read by the save serializer.</summary>
+    internal sealed class EndpointState
+    {
+        public volatile TxSettings Settings = TxSettings.Default(Balance);
+        /// <summary>Cumulative energy of this endpoint (raw kJ): transmitted for a TX, received for an RX. Saved with the world.</summary>
+        public long Cumulative;
+        public bool CustomSettings => !Settings.Equals(TxSettings.Default(Balance));
+    }
+
+    internal static EndpointState StateOf(FunctionalBlockComponent block) => States.GetValue(block, _ => new EndpointState());
+
+    /// <summary>Operating power control of one TX or RX block: one all-or-nothing consumer, created on first use.</summary>
+    private sealed class Endpoint(Entity block, bool transmitter)
+    {
+        public readonly Entity Block = block;
+        public readonly bool Transmitter = transmitter;
+        public readonly OperatingPower Op = new(Balance);
+        public DEntityContext? Node;
+        public bool WantActive;
+        public decimal DistanceM;
+    }
+
     internal static void Declare(Feature feature)
     {
         var path = Path.Combine(Path.GetDirectoryName(typeof(FundedLink).Assembly.Location)!, "directional-power.json");
@@ -67,11 +101,41 @@ internal static class FundedLink
         {
             using var config = JsonDocument.Parse(File.ReadAllText(path));
             var power = config.RootElement;
-            _config = FundedConfig.Create(power.GetProperty("capacityKW").GetDecimal(), power.GetProperty("efficiency").GetDecimal());
             _allowFaultInjection = power.TryGetProperty("allowFaultInjection", out var faults) && faults.GetBoolean();
+            if (power.TryGetProperty("balance", out var b))
+                Balance = ParseBalance(b);
         }
+        Balance.Validate();
+        var d = Balance;
         Log.Write(FormattableString.Invariant(
-            $"Funded link (experimental): capacity {Fx.Kw(_config.RatedRaw)} kW, efficiency {Fx.Dec(_config.EfficiencyRaw)}, reserve {Fx.Kw(_config.Reserve)} kJ, target buffer {Fx.Kw(_config.Target)} kJ, TX consumer priority {FundedConfig.TxConsumerPriority}, RX producer priority {FundedConfig.RxProducerPriority}, fault injection {(_allowFaultInjection ? "ON" : "off")}."));
+            $"Funded link balance: range {Units.Distance(d.MaxDistanceM)}, max gross RX {Units.PowerKw(d.MaxGrossRxKW)}, standby TX {Units.PowerKw(d.TxStandbyKW)} RX {Units.PowerKw(d.RxStandbyKW)}, RX active {Units.PowerKw(d.RxActiveKW)}, TX active {Units.PowerKw(d.TxActiveNearKW)}..{Units.PowerKw(d.TxActiveFarKW)}, efficiency {d.EfficiencyNear:0.###}..{d.EfficiencyFar:0.###}, hold start/shutdown/recover {d.StartHoldTicks}/{d.ShutdownTicks}/{d.RecoveryHoldTicks} ticks, operating priority {OperatingPriority}, TX consumer priority {FundedConfig.TxConsumerPriority}, RX producer priority {FundedConfig.RxProducerPriority}, fault injection {(_allowFaultInjection ? "ON" : "off")}."));
+    }
+
+    private static LinkBalance ParseBalance(JsonElement e)
+    {
+        decimal Num(string name, decimal fallback, decimal scale = 1m) => e.TryGetProperty(name, out var v) ? v.GetDecimal() * scale : fallback;
+        int Ticks(string name, int fallback) => e.TryGetProperty(name, out var v) ? (int)Math.Round(v.GetDecimal() * 60m) : fallback;
+        var d = new LinkBalance();
+        return d with
+        {
+            MinDistanceM = Num("minRangeMetres", d.MinDistanceM),
+            MaxDistanceM = Num("maxRangeMetres", d.MaxDistanceM),
+            MaxGrossRxKW = Num("maxGrossRxMW", d.MaxGrossRxKW, 1000m),
+            TxStandbyKW = Num("txStandbyKW", d.TxStandbyKW),
+            RxStandbyKW = Num("rxStandbyKW", d.RxStandbyKW),
+            RxActiveKW = Num("rxActiveKW", d.RxActiveKW),
+            TxActiveNearKW = Num("txActiveMinKW", d.TxActiveNearKW),
+            TxActiveFarKW = Num("txActiveMaxKW", d.TxActiveFarKW),
+            EfficiencyNear = Num("efficiencyNear", d.EfficiencyNear),
+            EfficiencyFar = Num("efficiencyFar", d.EfficiencyFar),
+            StartHoldTicks = Ticks("startHoldSeconds", d.StartHoldTicks),
+            ShutdownTicks = Ticks("shutdownSeconds", d.ShutdownTicks),
+            RecoveryHoldTicks = Ticks("recoveryHoldSeconds", d.RecoveryHoldTicks),
+            BatteryResumeMarginPct = Num("batteryResumeMarginPercent", d.BatteryResumeMarginPct),
+            DefaultMinBatteryPct = Num("defaultMinBatteryPercent", d.DefaultMinBatteryPct),
+            MinOutputKW = Num("minOutputKW", d.MinOutputKW),
+            OutputStepKW = Num("outputStepKW", d.OutputStepKW),
+        };
     }
 
     /// <summary>
@@ -207,11 +271,18 @@ internal static class FundedLink
 
     private static void CloseNode(Session server, Entity block, string reason)
     {
-        if (!Nodes.Remove(block, out var node))
-            return;
-        if (server.Scene.IsEntityAlive(node.Entity))
-            server.MarkEntityForClose(node.Entity);
-        Log.Write($"Funded link node {node.Entity} closed: {reason}.");
+        if (Nodes.Remove(block, out var node))
+        {
+            if (server.Scene.IsEntityAlive(node.Entity))
+                server.MarkEntityForClose(node.Entity);
+            Log.Write($"Funded link node {node.Entity} closed: {reason}.");
+        }
+        if (Ends.Remove(block, out var end) && end.Node is { } op)
+        {
+            if (server.Scene.IsEntityAlive(op.Entity))
+                server.MarkEntityForClose(op.Entity);
+            Log.Write($"Operating power node {op.Entity} closed: {reason}.");
+        }
     }
 
     /// <summary>Backup for removals the hook did not see: close nodes whose block is gone or staged.</summary>
@@ -221,18 +292,167 @@ internal static class FundedLink
         foreach (var block in Nodes.Keys)
             if (!server.Scene.IsEntityAlive(block.DEntity) || !server.IsEntityInScene(block))
                 (gone ??= new()).Add(block);
+        foreach (var block in Ends.Keys)
+            if (!Nodes.ContainsKey(block) && (!server.Scene.IsEntityAlive(block.DEntity) || !server.IsEntityInScene(block)))
+                (gone ??= new()).Add(block);
         if (gone is not null)
             foreach (var block in gone)
                 CloseNode(server, block, "endpoint block no longer in scene (sweep)");
     }
 
-    internal static string? PowerText(Guid id)
+    /// <summary>Live numbers of one link for the terminal information panel (raw kW, raw kJ). Called on request, not per tick.</summary>
+    internal sealed record LinkInfo(
+        FundedMode Mode, string? Fault,
+        OpState TxOp, long TxRequired, bool TxSupplied, string? TxDiagnostic,
+        OpState RxOp, long RxRequired, bool RxSupplied, string? RxDiagnostic,
+        long TxDraw, long RxGross, long Efficiency, long Rated, long LossPower,
+        long EnergyTx, long EnergyRx, long EnergyLoss,
+        TxSettings Settings, decimal? ChargePct, bool Limiting);
+
+    internal static LinkInfo Snapshot(Guid id, PowerableBlockComponent? tx, PowerableBlockComponent? rx, double distance)
     {
-        if (!Links.TryGetValue(id, out var link))
-            return null;
+        Links.TryGetValue(id, out var link);
+        var te = tx is not null && Ends.TryGetValue(tx.Entity, out var a) ? a : null;
+        var re = rx is not null && Ends.TryGetValue(rx.Entity, out var b) ? b : null;
+        var settings = tx is null ? TxSettings.Default(Balance) : StateOf(tx).Settings;
+        decimal metres = double.IsFinite(distance) ? Balance.Clamp((decimal)distance) : Balance.MinDistanceM;
+        long eff = Balance.EfficiencyRaw(metres);
+        var l = link?.Ledger;
+        bool active = l is not null && l.Mode == FundedMode.Active;
+        long txDraw = active || l is { Mode: FundedMode.Draining } ? l!.LastTx : 0;
+        long rxGross = active || l is { Mode: FundedMode.Draining } ? -l!.LastRx : 0;
+        decimal? charge = settings.ProtectBattery && tx?.Grid?.Entity.TryGet<ConveyorSystemComponent>() is { } system ? BatteryChargePct(system) : null;
+        bool limiting = link?.Guard.Limiting ?? (settings.ProtectBattery && charge is { } c && c < settings.MinBatteryPct);
+        return new LinkInfo(l?.Mode ?? FundedMode.Idle, l?.FaultReason,
+            te?.Op.State ?? OpState.Off, te?.Op.Demand ?? 0, te?.Op.Supplied ?? false, te?.Op.Diagnostic,
+            re?.Op.State ?? OpState.Off, re?.Op.Demand ?? 0, re?.Op.Supplied ?? false, re?.Op.Diagnostic,
+            txDraw, rxGross, eff, (long)(settings.OutputKW * Fx.One),
+            txDraw - Fx.Mul(txDraw, eff),
+            tx is null ? 0 : Volatile.Read(ref StateOf(tx).Cumulative), rx is null ? 0 : Volatile.Read(ref StateOf(rx).Cumulative),
+            l?.Loss ?? 0, settings, charge, limiting);
+    }
+
+    // ------------------------------------------------------------------ operating power (per endpoint)
+
+    /// <summary>A link wants both endpoints at their active operating power this tick. The distance sets the TX demand and the efficiency.</summary>
+    internal static void RequestActive(PowerableBlockComponent tx, PowerableBlockComponent rx, double distance)
+    {
+        if (!double.IsFinite(distance))
+            return;
+        decimal metres = Balance.Clamp(decimal.Round((decimal)distance));
+        Want(tx.Entity, true, metres);
+        Want(rx.Entity, false, metres);
+    }
+
+    private static void Want(Entity block, bool transmitter, decimal metres)
+    {
+        if (!Ends.TryGetValue(block, out var end))
+            Ends[block] = end = new Endpoint(block, transmitter);
+        end.WantActive = true;
+        end.DistanceM = metres;
+    }
+
+    /// <summary>Null when both endpoints run. Otherwise why the link cannot (yet) transmit, for the waiting status.</summary>
+    internal static string? OperatingWait(PowerableBlockComponent tx, PowerableBlockComponent rx)
+    {
+        if (!Ends.TryGetValue(tx.Entity, out var te) || !Ends.TryGetValue(rx.Entity, out var re))
+            return "waiting for operating power";
+        if (!te.Op.Ready)
+            return te.Op.Recovering ? "LPT TX operating power lost, recovering" : "waiting for LPT TX operating power";
+        if (!re.Op.Ready)
+            return re.Op.Recovering ? "LPT RX operating power lost, recovering" : "waiting for LPT RX operating power";
+        return null;
+    }
+
+    /// <summary>Step every endpoint's operating consumer once per tick. Disabled, damaged and non-Survival blocks consume nothing.</summary>
+    private static void Operate(Session server, IEnumerable<PowerableBlockComponent> endpoints, bool paused)
+    {
+        if (Electricity() is not { } electricity)
+            return;
+        var mode = server.TryGet<IGameMode>();
+        foreach (var block in endpoints)
+        {
+            bool tx = WirelessPairing.IsTx(block);
+            if (!Ends.TryGetValue(block.Entity, out var end))
+                Ends[block.Entity] = end = new Endpoint(block.Entity, tx);
+            bool enabled = block.Enabled && block.Functional && block.Grid is { GridClosing: false } && mode is not null && mode.IsSurvival(block.Entity);
+            if (end.Node is { } node && !server.Scene.IsEntityAlive(node.Entity))
+                end.Node = null;
+            bool supplied = end.Node is { } live && end.Op.Demand > 0 && live.TryGet<ResourceFlow>(out var flow) && flow.CurrentFlow.RawValue >= end.Op.Demand;
+            long standby = tx ? Balance.TxStandbyRaw : Balance.RxStandbyRaw;
+            long active = tx ? Balance.TxActiveRaw(end.DistanceM) : Balance.RxActiveRaw;
+            var before = end.Op.State;
+            long? write = end.Op.Step(enabled, end.WantActive, standby, active, supplied, !paused);
+            end.WantActive = false;
+            if (write is { } demand)
+                WriteOperating(server, electricity, block.Entity, end, demand);
+            else if (end.Node is null && end.Op.Demand > 0)
+                WriteOperating(server, electricity, block.Entity, end, end.Op.Demand);   // node lost: recreate at the held demand
+            if (end.Op.State != before)
+                Log.Write($"Operating power {(tx ? "TX" : "RX")} {block.Entity}: {before} -> {end.Op.State}, demand {Units.Power(end.Op.Demand)}{(end.Op.Diagnostic is { } d ? $" ({d})" : "")}.");
+        }
+    }
+
+    private static void WriteOperating(Session server, StringId electricity, Entity block, Endpoint end, long demand)
+    {
+        if (end.Node is { } node)
+        {
+            node.GetWritePtr<ResourceNode>().MaxResourcesIn = new FixedPoint(demand);
+            return;
+        }
+        if (demand == 0)
+            return;
+        end.Node = ResourceNode.CreateConsumer(electricity, new FixedPoint(demand), OperatingPriority, ResourceFlowType.AllOrNothing).AttachTo(block);
+    }
+
+    /// <summary>Close every operating node (link feature off): the watchdog stays alive, the stepping postfix is gone.</summary>
+    private static void CloseOperating(Session server)
+    {
+        foreach (var end in Ends.Values)
+        {
+            if (end.Node is not { } node)
+                continue;
+            if (server.Scene.IsEntityAlive(node.Entity))
+                server.MarkEntityForClose(node.Entity);
+            end.Node = null;
+            Log.Write($"Operating power node {node.Entity} closed: link feature off.");
+        }
+        Ends.Clear();
+    }
+
+    /// <summary>Stored energy over capacity of every electricity battery on the network (percent). Null when it has none.</summary>
+    private static decimal? BatteryChargePct(ConveyorSystemComponent system)
+    {
+        decimal stored = 0, capacity = 0;
+        var seen = new HashSet<ConveyorSystemComponent> { system };
+        foreach (var member in system.GetConnectedSystems())
+            seen.Add(member);
+        foreach (var member in seen)
+        {
+            if (member.Entity.TryGet<CubeGridComponent>() is not { } grid)
+                continue;
+            foreach (var block in grid.CubeBlockStorage.GetAllCubeBlocks())
+            {
+                if (block?.Entity.TryGet<ResourceContainerInventoryComponent>() is { } battery && battery.ResourceType.Guid == ElectricityGuid)
+                {
+                    stored += battery.CurrentChargeValue.RawValue;
+                    capacity += battery.MaxChargeValue.RawValue;
+                }
+            }
+        }
+        return capacity > 0 ? stored / capacity * 100m : null;
+    }
+
+    private static void SyncTotals(Link link)
+    {
         var l = link.Ledger;
-        return FormattableString.Invariant(
-            $"TX {Mw(l.LastTx)} MW · RX {Mw(-l.LastRx)} MW · buffer {Fx.Dec(l.Buffer):0.0} kJ · delivered {Fx.Dec(l.Debit) / 3600m:0.000} kWh · error {l.ConservationError}{(l.Mode == FundedMode.Faulted ? " · FAULT" : "")}");
+        long dTx = l.EnergyTx - link.SeenTx, dRx = l.Debit - link.SeenRx;
+        link.SeenTx = l.EnergyTx;
+        link.SeenRx = l.Debit;
+        if (dTx != 0 && link.TxBlock?.TryGet<FunctionalBlockComponent>() is { } tx)
+            Interlocked.Add(ref StateOf(tx).Cumulative, dTx);
+        if (dRx != 0 && link.RxBlock?.TryGet<FunctionalBlockComponent>() is { } rx)
+            Interlocked.Add(ref StateOf(rx).Cumulative, dRx);
     }
 
     // ------------------------------------------------------------------ watchdog (Scene.Tick prefix, raw patch)
@@ -253,12 +473,16 @@ internal static class FundedLink
                 if (writes is null)
                     continue;
                 Apply(server, link, writes.Value);
+                SyncTotals(link);
                 if (link.WatchdogLogs++ < 3 || _seq % 60 == 0)
                     Log.Write($"WATCHDOG: funded link {Short(link.Id)} publication {_seq - 1} was not settled; both outputs zeroed before this tick's solve. {link.Ledger.Summary()}");
             }
             Sweep(server);
             if (LinkFeature is not { On: true })
+            {
                 CloseRetired(server);
+                CloseOperating(server);
+            }
         }
         catch (Exception e)
         {
@@ -288,7 +512,7 @@ internal static class FundedLink
 
     // ------------------------------------------------------------------ settlement (Scene.Tick postfix)
 
-    internal static void Tick(Session server, bool paused)
+    internal static void Tick(Session server, bool paused, IEnumerable<PowerableBlockComponent> endpoints)
     {
         if (!ReferenceEquals(_session, server))
             Reset(server);
@@ -307,6 +531,8 @@ internal static class FundedLink
 
         ApplyTopology();
         bool injectedThrow = false;
+        try { Operate(server, endpoints, paused); }
+        catch (Exception e) { Log.Write($"Operating power step failed (links keep running on the last demand): {e}"); }
         foreach (var link in Links.Values)
         {
             if (_seq < link.ArmedAt || !link.Want && !link.Ledger.NeedsNodes)
@@ -323,9 +549,11 @@ internal static class FundedLink
                 if (failClosed && link.Ledger.Mode != FundedMode.Faulted && link.Ledger.NeedsNodes)
                     link.Ledger.Fault("watchdog unavailable");
                 var (ptx, prx, present) = Observe(server, link);
+                var (ready, txAllowed) = Prepare(link);
                 var writes = link.Ledger.Settle(_seq, ptx, prx, creditable, debitable,
-                    link.Want && link.Rejection is null && !failClosed, present);
+                    link.Want && link.Rejection is null && !failClosed && ready, present, txAllowed: txAllowed);
                 Apply(server, link, writes);
+                SyncTotals(link);
                 Report(link);
             }
             catch (Exception e)
@@ -350,12 +578,47 @@ internal static class FundedLink
                 Log.Write($"Funded link {Short(link.Id)} dropped with the previous session (buffer discarded, never created). {link.Ledger.Summary()}");
         Links.Clear();
         Nodes.Clear();
+        Ends.Clear();
         _session = server;
         _seq = 0;
         _postfixSeq = -1;
         _prefixPaused = _previousPrefixPaused = false;
         _watchdogLost = _watchdogBroken = _killRequested = false;
         _electricity = null;
+    }
+
+    /// <summary>
+    /// Per-link inputs of this settlement: both endpoints running, TX allowed to draw. Also applies the player's output
+    /// limit and the distance-based efficiency to the ledger.
+    /// </summary>
+    private static (bool Ready, bool TxAllowed) Prepare(Link link)
+    {
+        Endpoint? tx = link.TxBlock is { } t && Ends.TryGetValue(t, out var a) ? a : null;
+        Endpoint? rx = link.RxBlock is { } r && Ends.TryGetValue(r, out var b) ? b : null;
+        bool ready = tx?.Op.Ready == true && rx?.Op.Ready == true;
+        var settings = link.TxBlock?.TryGet<FunctionalBlockComponent>() is { } block ? StateOf(block).Settings : TxSettings.Default(Balance);
+        var config = new FundedConfig((long)(Balance.SnapOutput(settings.OutputKW) * Fx.One), Balance.EfficiencyRaw(tx?.DistanceM ?? Balance.MinDistanceM));
+        if (config != link.Ledger.Config)
+            link.Ledger.Reconfigure(config);
+
+        bool protect = settings.ProtectBattery;
+        if (protect != link.Protecting)
+        {
+            link.Protecting = protect;
+            link.NextBatterySample = 0;
+        }
+        if (protect && _seq >= link.NextBatterySample)
+        {
+            link.NextBatterySample = _seq + BatterySampleTicks;
+            link.ChargePct = link.TxSystem is { } system ? BatteryChargePct(system) : null;
+        }
+        bool limiting = link.Guard.Update(protect, link.ChargePct, settings.MinBatteryPct, Balance.BatteryResumeMarginPct);
+        if (limiting != link.LoggedLimiting)
+        {
+            link.LoggedLimiting = limiting;
+            Log.Write($"Funded link {Short(link.Id)} battery protection {(limiting ? $"limiting: charge {link.ChargePct:0.#} % below {settings.MinBatteryPct:0.#} %; TX draw stopped" : "released")}.");
+        }
+        return (ready, !limiting);
     }
 
     private static string? FaultInjection(Session server, Link link)

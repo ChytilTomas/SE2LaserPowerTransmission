@@ -1,8 +1,10 @@
 # Export the native mod with the installed SDK, then deploy it beside the wireless plugin.
 # Use -ContentOnly after content edits to skip plugin-file deployment; this script never builds the plugin.
-# -DirectionalPower deploys the experimental funded link to bin\DirectionalPowerPrototype only.
-param([switch]$ContentOnly, [switch]$ReceiverOnly, [switch]$SeparateLaunch, [switch]$DirectionalPower)
+# Default: the directional funded link (primary prototype), deployed to bin\DirectionalPowerPrototype only.
+# -ConveyorLink deploys the old conveyor-link prototype to bin\WirelessOnePlate. -DirectionalPower is accepted and is the default.
+param([switch]$ContentOnly, [switch]$ReceiverOnly, [switch]$SeparateLaunch, [switch]$DirectionalPower, [switch]$ConveyorLink)
 $ErrorActionPreference = 'Stop'
+$DirectionalPower = -not $ConveyorLink
 $ProgressPreference = 'SilentlyContinue'
 if ($ReceiverOnly) { $ContentOnly = $true }
 $repo = $PSScriptRoot

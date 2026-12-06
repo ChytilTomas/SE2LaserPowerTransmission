@@ -1,7 +1,10 @@
 # Launch SE2 through Steam with the deployed plugin and native mod project.
-# -DirectionalPower launches the experimental funded link from bin\DirectionalPowerPrototype.
-param([switch]$EmptyWorld, [switch]$DirectionalPower)
+# Default: the directional funded link (primary prototype) from bin\DirectionalPowerPrototype, started directly so
+# Steam's stored launch options are not appended. -ConveyorLink launches the old conveyor-link prototype from
+# bin\WirelessOnePlate through Steam. -DirectionalPower is accepted and is the default.
+param([switch]$EmptyWorld, [switch]$DirectionalPower, [switch]$ConveyorLink)
 $ErrorActionPreference = 'Stop'
+$DirectionalPower = -not $ConveyorLink
 $repo = $PSScriptRoot
 $props = Join-Path $repo 'Game2Dir.local.props'
 if (-not (Test-Path -LiteralPath $props)) { throw 'Game2Dir.local.props is missing.' }
