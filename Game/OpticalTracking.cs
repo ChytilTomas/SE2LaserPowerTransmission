@@ -186,13 +186,38 @@ internal static class OpticalTracking
                         Log.Write($"Missing SDK collision shape for optical mount {mount.Base}.");
                     return;
                 }
-                collider = new AnimatedCollider(physics.Colliders, mount, body, yoke, head,
-                    MakePose(mount, SavedAim(endpoint) ?? mount.RestAim));
+                var startPose = MakePose(mount, SavedAim(endpoint) ?? mount.RestAim);
+                collider = new AnimatedCollider(physics.Colliders, mount, body, yoke, head, startPose);
                 Colliders[endpoint] = collider;
+                try { ProbeColliders(mount, mount == Tx ? "TX" : "RX", body, yoke, head, collider.Compound, startPose); }
+                catch (Exception ex) { Log.Write($"Optical collider probe failed: {ex.Message}"); }
                 Log.Write($"Optical collider registered for {(mount == Tx ? "TX" : "RX")} at {block.Data.GetWorldTransform().Position}: base+yoke+head compound.");
             }
             __result = collider.Compound;
         }
+    }
+
+    // One-time diagnostic: cast block-local rays through where the yoke and head should be, at rest pose.
+    private static void ProbeColliders(Mount mount, string role, IPhysicsCollider body, IPhysicsCollider yoke,
+        IPhysicsCollider head, ICompoundCollider compound, Pose pose)
+    {
+        static int Hits(IPhysicsCollider collider, Vector3 from, Vector3 dir)
+        {
+            using var buffer = Keen.VRage.Library.Memory.Buffer.Inline1<ColliderSweepQueryHit>("LptProbe");
+            var args = new Keen.VRage.Core.Game.GameSystems.Queries.RayCastArgs(new Vector3D(from.X, from.Y, from.Z), dir);
+            collider.CastRay(buffer, in args, Quaternion.Identity, CollisionPreset.Closest);
+            return buffer.Count;
+        }
+        var across = new Vector3(8, 0, 0);
+        // Yoke plate and head, each in its own model frame then in block frame through the compound.
+        var yokeLocal = new Vector3(-4, 0, 1.2f);
+        var headLocal = new Vector3(-4, 0, 0);
+        var yokeBlock = pose.Yoke.Position + yokeLocal;
+        var headBlock = pose.Transform.Position + headLocal;
+        Log.Write($"Optical collider probe {role}: yoke model {Hits(yoke, yokeLocal, across)}, head model {Hits(head, headLocal, across)}, " +
+                  $"yoke block {Hits(compound, yokeBlock, across)}, head block {Hits(compound, headBlock, across)}, " +
+                  $"base block {Hits(compound, new Vector3(-4, 0, mount.Pivot.Z + 5), across)}, " +
+                  $"yoke pos {pose.Yoke.Position}, head pos {pose.Transform.Position}.");
     }
 
     private static void AfterCurrentCollider(Entity block, ref IPhysicsCollider? __result)
