@@ -180,14 +180,24 @@ internal static class OpticalTracking
     }
 
     private static bool _previewFailed;
+    private static readonly HashSet<Guid> _previewSeen = [];
 
     private static void AfterCollectBlockRenderState(PreviewHostComponent __instance, EntityObjectBuilder block,
         EntityObjectBuilder __result, PreviewHostDefinition ____definition)
     {
         try
         {
-            var mount = block.Definition.Guid == TxDefinition ? Tx : block.Definition.Guid == RxDefinition ? Rx : null;
-            if (mount is null || __result is null || !__result.Has<BlockPreviewComponent>()) return;
+            // EntityObjectBuilder.Definition is the prefab composite; the block definition (the GUID the mounts use)
+            // is the CubeBlockComponent definition, as PreviewHostComponent itself reads it.
+            var guid = block.Definition<CubeBlockComponent, CubeBlockDefinition>().Guid;
+            if (_previewSeen.Add(guid)) Log.Write($"Preview hook ran for block definition {guid}.");
+            var mount = guid == TxDefinition ? Tx : guid == RxDefinition ? Rx : null;
+            if (mount is null || __result is null) return;
+            if (!__result.Has<BlockPreviewComponent>())
+            {
+                if (_previewSeen.Add(mount.Base)) Log.Write($"Preview for {guid} has no BlockPreviewComponent; subparts not added.");
+                return;
+            }
             var cube = block.OB<CubeBlockComponent, CubeBlockObjectBuilder>();
             if (__instance.UseBuildStages && cube.BuildProgress < 1f) return;
             var pose = MakePose(mount, mount.RestAim);
@@ -200,6 +210,7 @@ internal static class OpticalTracking
                 builder.Color = cube.Color;
                 __result.AddDirectChild(part);
             }
+            if (_previewSeen.Add(mount.Optics)) Log.Write($"Preview subparts added for {(mount == Tx ? "TX" : "RX")} at parking pose (build stages {__instance.UseBuildStages}).");
         }
         catch (Exception e)
         {
