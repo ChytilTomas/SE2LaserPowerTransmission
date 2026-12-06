@@ -18,7 +18,7 @@ for (const role of ['TX', 'RX']) {
   const m = doc.$Value.Manipulator;
   const entry = (i, bound, model, changes) => ({ Key: guid(`${role}-stage-${i}`), Value: { BuildRatioLowerBound: bound, Model: model, PartChanges: { _data: changes } } });
   const stages = [0, 1, 2].map(i => entry(i, [0, 0.34, 0.67][i], i === 0 ? m.FractureModel : null,
-    parts.flatMap(n => n.mats.map(mat => change(`${role}-${i}-${n.name}-${mat}`, `${n.name}-${mat}`, +n.name.slice(-1) <= i)))));
+    parts.flatMap(n => n.mats.map(mat => change(`${role}-${i}-${n.name}-${mat}`, `${n.name}-${mat}`, Math.min(+n.name.slice(-1), 2) <= i)))));
   stages.push(entry(3, 1, m.Model, dead[role].map(mat => change(`${role}-dead-${mat}`, mat, false, true))));
   m.BuildProgressModels = stages;
   fs.writeFileSync(file, JSON.stringify(doc, null, 2));

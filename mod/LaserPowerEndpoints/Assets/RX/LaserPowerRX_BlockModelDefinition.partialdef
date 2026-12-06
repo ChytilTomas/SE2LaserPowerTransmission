@@ -87,6 +87,9 @@
               "Type": "b15d441f-88d0-4722-a377-7adfd75579e7",
               "SupportingFracture": {
                 "Id": "Fracture_02"
+              },
+              "HighlightSection": {
+                "Id": "TerminalRight"
               }
             }
           }
@@ -344,9 +347,9 @@
                   }
                 },
                 {
-                  "Key": "ca023cb5-47bb-5b57-8463-bb0ed79e1846",
+                  "Key": "2918701d-541d-5af8-863b-dd606119de63",
                   "Value": {
-                    "MeshPart": "Fracture_02_S2-PaintedMetalDarker",
+                    "MeshPart": "Fracture_02_S3-PaintedMetalDarker",
                     "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
@@ -354,9 +357,9 @@
                   }
                 },
                 {
-                  "Key": "eb874008-de1c-54f0-881f-2e174ed07202",
+                  "Key": "6c239fa1-d63a-517a-84d8-7884f785e187",
                   "Value": {
-                    "MeshPart": "Fracture_02_S2-Chrome",
+                    "MeshPart": "Fracture_02_S3-Chrome",
                     "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
@@ -364,9 +367,9 @@
                   }
                 },
                 {
-                  "Key": "63617bc0-d93c-58fe-8ac6-87e895f7e423",
+                  "Key": "bb835f56-a05b-585a-828b-639199a4d34c",
                   "Value": {
-                    "MeshPart": "Fracture_02_S2-Terminal",
+                    "MeshPart": "Fracture_02_S3-Terminal",
                     "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
@@ -625,9 +628,9 @@
                   }
                 },
                 {
-                  "Key": "be720218-bcfd-5d68-8966-d8ba7a1bc9cf",
+                  "Key": "9e04c1dd-5752-5137-8b58-a7518cb7bf7a",
                   "Value": {
-                    "MeshPart": "Fracture_02_S2-PaintedMetalDarker",
+                    "MeshPart": "Fracture_02_S3-PaintedMetalDarker",
                     "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
@@ -635,9 +638,9 @@
                   }
                 },
                 {
-                  "Key": "aff5183a-3854-53f2-805a-bec0ccbfb1ad",
+                  "Key": "f4085c82-533b-56ab-8ebf-648dee1c24f0",
                   "Value": {
-                    "MeshPart": "Fracture_02_S2-Chrome",
+                    "MeshPart": "Fracture_02_S3-Chrome",
                     "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
@@ -645,9 +648,9 @@
                   }
                 },
                 {
-                  "Key": "d3db9799-f436-55cd-87d4-02db68915b14",
+                  "Key": "a7e2134b-64d2-57c0-8dd8-d6191db5f00a",
                   "Value": {
-                    "MeshPart": "Fracture_02_S2-Terminal",
+                    "MeshPart": "Fracture_02_S3-Terminal",
                     "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
@@ -906,9 +909,9 @@
                   }
                 },
                 {
-                  "Key": "792e57b9-e5dd-568a-80f6-407d78ab8a78",
+                  "Key": "4a389485-6454-5499-8611-e05582b4a601",
                   "Value": {
-                    "MeshPart": "Fracture_02_S2-PaintedMetalDarker",
+                    "MeshPart": "Fracture_02_S3-PaintedMetalDarker",
                     "ShowPart": true,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
@@ -916,9 +919,9 @@
                   }
                 },
                 {
-                  "Key": "86c804f8-6897-578f-839e-d09a5eb103a7",
+                  "Key": "fcfba89e-a8ca-5e72-87e1-6fe56d49f010",
                   "Value": {
-                    "MeshPart": "Fracture_02_S2-Chrome",
+                    "MeshPart": "Fracture_02_S3-Chrome",
                     "ShowPart": true,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
@@ -926,9 +929,9 @@
                   }
                 },
                 {
-                  "Key": "6159df58-93e9-5683-867b-631fc21ec4d3",
+                  "Key": "f394de2c-187d-5cdf-8c94-582d96a0231d",
                   "Value": {
-                    "MeshPart": "Fracture_02_S2-Terminal",
+                    "MeshPart": "Fracture_02_S3-Terminal",
                     "ShowPart": true,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,

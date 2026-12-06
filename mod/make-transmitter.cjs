@@ -114,7 +114,7 @@ function transmitter(base, optics) {
     for(let i=-2;i<=2;i++) base.box([x*1.64,-.097,-.43+i*.065],[.34,.04,.021],chrome);
     base.box([x*1.76,-.028,-.90],[.11,.05,.22],cyan);
   }
-  stage=2;
+  stage=3;
   // The face UVs map the stock Terminal texture to the entire display.
   base.beveledBox([2.075,.442,-.408],[.106,.29,.44],.026,dark);
   base.beveledBox([2.123,.442,-.408],[.060,.24,.39],.016,chrome);
@@ -195,7 +195,7 @@ function fbx(groups) {
   const materials = [...new Set(groups.flatMap(g=>g.faces.map(f=>f.material)))];
   const data = (key, values) => `${key}: *${values.length} { a: ${values.map(v=>Number(v.toFixed(7))).join(',')} }`;
   const objects=[], links=[];
-  groups.forEach(({name,group,faces,pivot=[0,0,0],fracture,assembled},index)=>{
+  groups.forEach(({name,group,section,faces,pivot=[0,0,0],fracture,assembled},index)=>{
     const vertices=[], polygons=[], normals=[], uv=[], uvIndices=[], surface=[];
     for(const face of faces){
       for(let i=1;i<face.points.length-1;i++){
@@ -224,8 +224,9 @@ function fbx(groups) {
       LayerElementMaterial: 0 { Version: 101 Name: "" MappingInformationType: "ByPolygon" ReferenceInformationType: "IndexToDirect" ${data('Materials',surface)} }
       Layer: 0 { Version: 100 LayerElement: { Type: "LayerElementNormal" TypedIndex: 0 } LayerElement: { Type: "LayerElementUV" TypedIndex: 0 } LayerElement: { Type: "LayerElementMaterial" TypedIndex: 0 } }
     }`);
-    const prop=fracture?`Properties70: { P: "GROUP", "KString", "", "U", "${group??name}" }`:
-      assembled?`Properties70: { P: "Lcl Translation", "Lcl Translation", "", "A",${toGame(pivot).join(',')} }`:'';
+    const sec=section?` P: "SECTION", "KString", "", "U", "${section}"`:'';
+    const prop=fracture?`Properties70: { P: "GROUP", "KString", "", "U", "${group??name}"${sec} }`:
+      assembled?`Properties70: { P: "Lcl Translation", "Lcl Translation", "", "A",${toGame(pivot).join(',')} }`:(sec?`Properties70: {${sec} }`:'');
     objects.push(`Model: ${m}, "Model::${name}", "Mesh" { Version: 232 ${prop} Shading: T Culling: "CullingOff" }`);
     links.push(`C: "OO",${g},${m}`, ...materials.map((_,i)=>`C: "OO",${100+i},${m}`), `C: "OO",${m},0`);
   });
@@ -258,10 +259,10 @@ const move=(face,offset)=>({...face,points:face.points.map(point=>add(point,offs
 const whole=[...base.faces,...optic.faces.map(face=>move(face,sub(raised,pivot))),...yoke.faces.map(face=>move(face,raised))];
 assert(base.faces.every(f=>f.points.every(p=>p.every(v=>Number.isFinite(v)&&Math.abs(v)<=2.5+1e-7))), 'TX base envelope');
 const groups=[
-  ['',fbx([{name:name+'_Base',faces:base.faces}])],
+  ['',fbx([{name:name+'_Base',faces:base.faces.filter(f=>f.stage!==3)},{name:name+'_Terminal',section:'TerminalRight',faces:base.faces.filter(f=>f.stage===3)}])],
   ['_Optics',fbx([{name:name+'_Optics',faces:optic.faces,pivot}])],
   ['_Yoke',fbx([{name:name+'_Yoke',faces:yoke.faces}])],
-  ['_Fractured',fbx([false,true].flatMap((right,i)=>[0,1,2].map(s=>({name:`Fracture_0${i+1}_S${s}`,group:'Fracture_0'+(i+1),faces:half(whole,right).filter(f=>f.stage===s),fracture:true})).filter(g=>g.faces.length)))]
+  ['_Fractured',fbx([false,true].flatMap((right,i)=>[0,1,2,3].map(s=>({name:`Fracture_0${i+1}_S${s}`,group:'Fracture_0'+(i+1),section:s===3?'TerminalRight':undefined,faces:half(whole,right).filter(f=>f.stage===s),fracture:true})).filter(g=>g.faces.length)))]
 ];
 for(const [suffix,geometry] of groups) {
   const file=stem+suffix+'.fbx';
@@ -292,6 +293,7 @@ const terminal = battery.$Value.Manipulator.Dummies.Changed.find(item=>item.Valu
 terminal.Transform.Transform.Position={X:2.284,Y:-.317,Z:.533};
 terminal.Scale={X:.15,Y:.3,Z:.05};
 terminal.SupportingFracture={Id:'Fracture_02'};
+terminal.HighlightSection={Id:'TerminalRight'};
 const block = stem+'_BlockModelDefinition.partialdef';
 const blockDoc = read(block);
 const dummies = blockDoc.$Value.Manipulator.Dummies;
