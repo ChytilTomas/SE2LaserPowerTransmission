@@ -2,12 +2,15 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Keen.Game2.Client.GameSystems.Render;
 using Keen.Game2.Client.WorldObjects.CubeBlocks.Render;
 using Keen.Game2.Client.WorldObjects.CubeGrids;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids.Physicss;
 using Keen.VRage.Core.Game.Components;
+using Keen.VRage.DCS.Builders;
+using Keen.VRage.DCS.ObjectBuilders;
 using Keen.VRage.Core.Model;
 using Keen.VRage.Physics;
 using Keen.VRage.Physics.Colliders;
@@ -168,7 +171,40 @@ internal static class OpticalTracking
             typeof(OpticalTracking), nameof(AfterCurrentCollider), args: [typeof(Entity)]);
         feature.Postfix(typeof(BlockPhysicsUtils), nameof(BlockPhysicsUtils.IsHitBlockSolid),
             typeof(OpticalTracking), nameof(AfterSolidHit));
+        // Placement and projection previews show only the base model plus the client prefab's subparts; ours are
+        // rendered at runtime, so add them to the preview at the parking pose. Built blocks are unaffected.
+        feature.NeedField(typeof(PreviewHostComponent), "_definition");
+        feature.Postfix(typeof(PreviewHostComponent), "CollectBlockRenderState", typeof(OpticalTracking),
+            nameof(AfterCollectBlockRenderState), args: [typeof(EntityObjectBuilder)]);
         feature.Postfix(typeof(CubeBlockComponent), "Destroy", typeof(OpticalTracking), nameof(AfterBlockDestroy), args: []);
+    }
+
+    private static bool _previewFailed;
+
+    private static void AfterCollectBlockRenderState(PreviewHostComponent __instance, EntityObjectBuilder block,
+        EntityObjectBuilder __result, PreviewHostDefinition ____definition)
+    {
+        try
+        {
+            var mount = block.Definition.Guid == TxDefinition ? Tx : block.Definition.Guid == RxDefinition ? Rx : null;
+            if (mount is null || __result is null || !__result.Has<BlockPreviewComponent>()) return;
+            var cube = block.OB<CubeBlockComponent, CubeBlockObjectBuilder>();
+            if (__instance.UseBuildStages && cube.BuildProgress < 1f) return;
+            var pose = MakePose(mount, mount.RestAim);
+            foreach (var (asset, transform) in new[] { (mount.Optics, pose.Transform), (mount.Yoke, pose.Yoke) })
+            {
+                var part = ____definition.BlockPreviewPrefab.Get();
+                part.GetChildTransform() = transform;
+                var builder = part.OB<BlockPreviewComponent, BlockPreviewObjectBuilder>();
+                builder.Model = new ResourceHandle<ModelAsset>(asset);
+                builder.Color = cube.Color;
+                __result.AddDirectChild(part);
+            }
+        }
+        catch (Exception e)
+        {
+            if (!_previewFailed) { _previewFailed = true; Log.Write($"Placement preview subparts failed: {e.Message}"); }
+        }
     }
 
     private static void AfterCustomCollider(Entity block, ref IPhysicsCollider? __result)
