@@ -587,6 +587,8 @@ internal static class OpticalTracking
             part.Color = color;
             if (part.Mount == Tx && part.Model.IsValid)
                 UpdateLensGlow(part, origin, pose);
+            else if (part.Mount == Tx && LensGlow.Diagnostic)
+                LensGlow.Diag("nomodel", "TX part present but optics ModelEntity is not valid");
         }
     }
 
@@ -596,6 +598,8 @@ internal static class OpticalTracking
         var id = StatusIndicators.IdAt(origin);
         float level = id == Guid.Empty ? 0f : LaserBeam.GlowLevel(id);
         int step = LensGlow.Step(level);
+        if (LensGlow.Diagnostic)
+            LensGlow.Diag("part", $"TX part origin={origin} endpointId={(id == Guid.Empty ? "NONE" : id.ToString("N"))} level={level:F2} step={step} pending={LaserBeam.CurrentPending.Count} links={LaserBeam.CurrentLinks.Count}");
         if (step != part.LensStep || !part.Model.Id.Equals(part.LensModel.Id))
         {
             LensGlow.Apply(part.Model, step);

@@ -32,6 +32,19 @@ internal static class LensGlow
     internal readonly record struct Frame(Vector3D Centre, Vector3D Forward, Vector3D Right, Vector3D Up, float Level);
     private static readonly List<Frame> Frames = new();
 
+    // DIAGNOSTIC (temporary): isolates rendering from occlusion at the verified beam origin.
+    internal const bool Diagnostic = true;
+    private static readonly Dictionary<string, long> LastLog = new();
+
+    internal static void Diag(string key, string message)
+    {
+        long now = Environment.TickCount64;
+        if (LastLog.TryGetValue(key, out long last) && now - last < 1000)
+            return;
+        LastLog[key] = now;
+        Log.Write("LensGlow diag: " + message);
+    }
+
     internal static void BeginFrame() => Frames.Clear();
     internal static void Add(Frame frame) => Frames.Add(frame);
 
@@ -67,13 +80,30 @@ internal static class LensGlow
     internal static void Draw(UI3DSessionComponent ui, RenderContracts render)
     {
         if (Frames.Count == 0)
+        {
+            if (Diagnostic && (LaserBeam.CurrentPending.Count > 0 || LaserBeam.CurrentLinks.Count > 0))
+                Diag("noframes", $"Draw ran with 0 frames while transmission state exists (pending={LaserBeam.CurrentPending.Count}, links={LaserBeam.CurrentLinks.Count}); TX part not producing a frame");
             return;
+        }
         var camForward = (Vector3D)render.GetSettings().CameraTransform.Orientation.GetForward();
+        if (Diagnostic)
+        {
+            var link = LaserBeam.CurrentLinks.FirstOrDefault(l => !l.Value.IsObstruction).Value;
+            var pend = LaserBeam.CurrentPending.FirstOrDefault().Value;
+            var reference = link?.Start ?? pend?.Start;
+            foreach (var f in Frames)
+                Diag("draw", $"Draw frames={Frames.Count} level={f.Level:F2} centre={f.Centre} cameraDist={(f.Centre - ui.CameraTransform).Length():F1} " +
+                    $"camForward={camForward} beamStart={(reference.HasValue ? reference.Value.ToString() : "none")} " +
+                    $"deltaToBeamStart={(reference.HasValue ? (f.Centre - reference.Value).Length().ToString("F3") : "n/a")} source={(link is not null ? "active" : pend is not null ? "pending" : "none")}");
+            foreach (var f in Frames)
+                DrawDiagnostic(ui, f.Centre, camForward);
+        }
         double time = Environment.TickCount64 / 1000.0;
         foreach (var f in Frames)
         {
             if (f.Level < 0.03f || (f.Centre - ui.CameraTransform).LengthSquared() > 90 * 90)
                 continue;
+            if (Diagnostic) Diag("sphere", $"intended sphere submitted level={f.Level:F2} radius={MaxRadius:F2}");
             float level = Math.Clamp(f.Level, 0f, 1f);
             float size = level <= 0.85f ? 0.1f + 0.8f * level / 0.85f : 0.9f + 0.1f * (level - 0.85f) / 0.15f;
             float alpha = Math.Clamp(level * 1.3f, 0f, 1f);
@@ -93,6 +123,32 @@ internal static class LensGlow
                 ui.DrawLine(origin + radial * r0, new ColorSRGB(0.3f, 0.88f, 1f, a * 0.4f),
                     origin + radial * r1, new ColorSRGB(0.8f, 0.98f, 1f, a), 1.4f);
             }
+        }
+    }
+
+    // Three independent primitives at the beam origin: white DrawLine cross (the beam's primitive), a cyan depth-tested
+    // disc, and an orange disc drawn both in front of and behind opaque geometry. Discs are double-sided.
+    private static void DrawDiagnostic(UI3DSessionComponent ui, Vector3D centre, Vector3D camForward)
+    {
+        var right = Vector3D.Normalize(Vector3D.Cross(camForward, Math.Abs(camForward.Z) > 0.95 ? new Vector3D(1, 0, 0) : new Vector3D(0, 0, 1)));
+        var up = Vector3D.Cross(right, camForward);
+        var white = new ColorSRGB(1f, 1f, 1f, 1f);
+        ui.DrawLine(centre - right * 1.5, white, centre + right * 1.5, white, 8f);
+        ui.DrawLine(centre - up * 1.5, white, centre + up * 1.5, white, 8f);
+        SolidDisc(ui, centre, right, up, 1.2, new ColorSRGB(0.1f, 0.9f, 1f, 1f), UI3DSessionComponent.DepthBehavior.InFront);
+        SolidDisc(ui, centre + camForward * -0.01, right, up, 0.6, new ColorSRGB(1f, 0.5f, 0f, 1f), UI3DSessionComponent.DepthBehavior.Both);
+    }
+
+    private static void SolidDisc(UI3DSessionComponent ui, Vector3D centre, Vector3D right, Vector3D up, double radius,
+        ColorSRGB colour, UI3DSessionComponent.DepthBehavior depth)
+    {
+        Vector3 P(double angle, double r) => (Vector3)(centre + (right * Math.Cos(angle) + up * Math.Sin(angle)) * r - ui.CameraTransform);
+        var c = (Vector3)(centre - ui.CameraTransform);
+        for (int i = 0; i < Segments; i++)
+        {
+            double a0 = i * 2 * Math.PI / Segments, a1 = (i + 1) * 2 * Math.PI / Segments;
+            ui.DrawQuad(c, P(a0, radius), P(a1, radius), c, colour, depth);   // one winding
+            ui.DrawQuad(c, P(a1, radius), P(a0, radius), c, colour, depth);   // and the other
         }
     }
 
