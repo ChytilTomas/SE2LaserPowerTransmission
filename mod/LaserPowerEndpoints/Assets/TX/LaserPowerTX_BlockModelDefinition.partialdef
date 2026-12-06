@@ -111,7 +111,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S0-PaintedMetalColorable",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -121,7 +121,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S0-PaintedMetalDarker",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -131,7 +131,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S0-Chrome",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -141,7 +141,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S0-PaintedMetalGrey",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -151,7 +151,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-PaintedMetalColorable",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -161,7 +161,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-PaintedMetalDarker",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -171,7 +171,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-Chrome",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -191,7 +191,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-PaintedMetalGrey",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -201,7 +201,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-Rubber",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -211,7 +211,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-PaintedMetalColorable",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -221,7 +221,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-PaintedMetalGrey",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -231,7 +231,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-Rubber",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -241,7 +241,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-Chrome",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -261,7 +261,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-PaintedMetalDarker",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -281,7 +281,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-PaintedMetalYellow",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -291,7 +291,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S0-PaintedMetalColorable",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -301,7 +301,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S0-PaintedMetalDarker",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -311,7 +311,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S0-Chrome",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -321,7 +321,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S0-PaintedMetalGrey",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -331,7 +331,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-PaintedMetalColorable",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -341,7 +341,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-PaintedMetalDarker",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -351,7 +351,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-Chrome",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -371,7 +371,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-PaintedMetalGrey",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -381,7 +381,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-Rubber",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -391,7 +391,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-PaintedMetalColorable",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -401,7 +401,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-PaintedMetalGrey",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -411,7 +411,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-Rubber",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -421,7 +421,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-Chrome",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -441,7 +441,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-PaintedMetalDarker",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -461,7 +461,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-PaintedMetalYellow",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -471,7 +471,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S3-PaintedMetalDarker",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -481,7 +481,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S3-Chrome",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "2a8225c1-df6c-41a7-ad6f-b58a77bdd88d",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -512,7 +512,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S0-PaintedMetalColorable",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -522,7 +522,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S0-PaintedMetalDarker",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -532,7 +532,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S0-Chrome",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -542,7 +542,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S0-PaintedMetalGrey",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -552,7 +552,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-PaintedMetalColorable",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -562,7 +562,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-PaintedMetalDarker",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -572,7 +572,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-Chrome",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -581,7 +581,7 @@
                   "Key": "0b692fc0-8b7c-52be-82cf-5c54c083ea67",
                   "Value": {
                     "MeshPart": "Fracture_01_S1-LaserPowerCyanLens",
-                    "ShowPart": true,
+                    "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
@@ -592,7 +592,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-PaintedMetalGrey",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -602,7 +602,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-Rubber",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -612,7 +612,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-PaintedMetalColorable",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -622,7 +622,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-PaintedMetalGrey",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -632,7 +632,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-Rubber",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -642,7 +642,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-Chrome",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -662,7 +662,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-PaintedMetalDarker",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -682,7 +682,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-PaintedMetalYellow",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -692,7 +692,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S0-PaintedMetalColorable",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -702,7 +702,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S0-PaintedMetalDarker",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -712,7 +712,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S0-Chrome",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -722,7 +722,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S0-PaintedMetalGrey",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -732,7 +732,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-PaintedMetalColorable",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -742,7 +742,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-PaintedMetalDarker",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -752,7 +752,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-Chrome",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -761,7 +761,7 @@
                   "Key": "11b44d60-bbff-527a-80c1-703d655a56ab",
                   "Value": {
                     "MeshPart": "Fracture_02_S1-LaserPowerCyanLens",
-                    "ShowPart": true,
+                    "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
@@ -772,7 +772,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-PaintedMetalGrey",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -782,7 +782,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-Rubber",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -792,7 +792,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-PaintedMetalColorable",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -802,7 +802,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-PaintedMetalGrey",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -812,7 +812,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-Rubber",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -822,7 +822,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-Chrome",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -842,7 +842,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-PaintedMetalDarker",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -862,7 +862,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-PaintedMetalYellow",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -872,7 +872,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S3-PaintedMetalDarker",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -882,7 +882,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S3-Chrome",
                     "ShowPart": false,
-                    "SetMaterial": null,
+                    "SetMaterial": "857c023a-0cbb-43e0-9af4-5ce18d9ab587",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -913,7 +913,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S0-PaintedMetalColorable",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -923,7 +923,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S0-PaintedMetalDarker",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -933,7 +933,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S0-Chrome",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -943,7 +943,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S0-PaintedMetalGrey",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -953,7 +953,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-PaintedMetalColorable",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -963,7 +963,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-PaintedMetalDarker",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -973,7 +973,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-Chrome",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -982,7 +982,7 @@
                   "Key": "eb575554-b3a0-541c-88d8-319b5c9a367a",
                   "Value": {
                     "MeshPart": "Fracture_01_S1-LaserPowerCyanLens",
-                    "ShowPart": true,
+                    "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
@@ -993,7 +993,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-PaintedMetalGrey",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1003,7 +1003,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S1-Rubber",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1013,7 +1013,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-PaintedMetalColorable",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1023,7 +1023,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-PaintedMetalGrey",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1033,7 +1033,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-Rubber",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1043,7 +1043,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-Chrome",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1052,7 +1052,7 @@
                   "Key": "824fd5a8-4f75-5404-8907-3362cfc86ad0",
                   "Value": {
                     "MeshPart": "Fracture_01_S2-LaserPowerCyanLens",
-                    "ShowPart": true,
+                    "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
@@ -1063,7 +1063,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-PaintedMetalDarker",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1072,7 +1072,7 @@
                   "Key": "f8793911-0489-5d46-8733-747b944c5803",
                   "Value": {
                     "MeshPart": "Fracture_01_S2-EmissiveOff",
-                    "ShowPart": true,
+                    "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
@@ -1083,7 +1083,7 @@
                   "Value": {
                     "MeshPart": "Fracture_01_S2-PaintedMetalYellow",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1093,7 +1093,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S0-PaintedMetalColorable",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1103,7 +1103,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S0-PaintedMetalDarker",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1113,7 +1113,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S0-Chrome",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1123,7 +1123,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S0-PaintedMetalGrey",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1133,7 +1133,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-PaintedMetalColorable",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1143,7 +1143,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-PaintedMetalDarker",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1153,7 +1153,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-Chrome",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1162,7 +1162,7 @@
                   "Key": "88437dd4-0c1a-55c1-8a09-b0c3a0f24dc7",
                   "Value": {
                     "MeshPart": "Fracture_02_S1-LaserPowerCyanLens",
-                    "ShowPart": true,
+                    "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
@@ -1173,7 +1173,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-PaintedMetalGrey",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1183,7 +1183,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S1-Rubber",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1193,7 +1193,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-PaintedMetalColorable",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1203,7 +1203,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-PaintedMetalGrey",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1213,7 +1213,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-Rubber",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1223,7 +1223,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-Chrome",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1232,7 +1232,7 @@
                   "Key": "c3a23ae1-072d-572a-8cb5-feae10ecf18e",
                   "Value": {
                     "MeshPart": "Fracture_02_S2-LaserPowerCyanLens",
-                    "ShowPart": true,
+                    "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
@@ -1243,7 +1243,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-PaintedMetalDarker",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1252,7 +1252,7 @@
                   "Key": "111b62b0-747f-575a-8d1c-a509306d4525",
                   "Value": {
                     "MeshPart": "Fracture_02_S2-EmissiveOff",
-                    "ShowPart": true,
+                    "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
@@ -1263,7 +1263,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S2-PaintedMetalYellow",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1273,7 +1273,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S3-PaintedMetalDarker",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1283,7 +1283,7 @@
                   "Value": {
                     "MeshPart": "Fracture_02_S3-Chrome",
                     "ShowPart": true,
-                    "SetMaterial": null,
+                    "SetMaterial": "f49fee87-8abf-4faf-89d1-d49b9ef46a0b",
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false
                   }
@@ -1292,7 +1292,7 @@
                   "Key": "c2ba1d8b-c990-56ed-8062-90e22188cc3f",
                   "Value": {
                     "MeshPart": "Fracture_02_S3-Terminal",
-                    "ShowPart": true,
+                    "ShowPart": false,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
                     "ApplyOnlyWhenDamaged": false

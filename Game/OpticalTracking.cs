@@ -153,8 +153,6 @@ internal static class OpticalTracking
         internal RelativeTransform? YokeTransform;
         internal ColorHSV? Color;
         internal LightState? Light;
-        internal int LensStep = -1;
-        internal ModelEntity LensModel;
     }
     private static readonly ConcurrentDictionary<BlockRenderComponent, RenderPart> Parts = new();
 
@@ -555,7 +553,6 @@ internal static class OpticalTracking
     {
         var snapshot = Volatile.Read(ref _snapshot);
         var tracking = snapshot is not null && Hooks.IsOpticsClient(scene, snapshot.Scene) ? snapshot.Poses : [];
-        LensGlow.BeginFrame();
         foreach (var entry in Parts)
         {
             var part = entry.Value;
@@ -585,36 +582,7 @@ internal static class OpticalTracking
             UpdateRenderPart(render, part.Grid.RenderRootEntity, part.Mount.Yoke, gridLocal * pose.Yoke,
                 ref part.Yoke, ref part.YokeTransform, color, recolor);
             part.Color = color;
-            if (part.Mount == Tx && part.Model.IsValid)
-                UpdateLensGlow(part, origin, pose);
-            else if (part.Mount == Tx && LensGlow.Diagnostic)
-                LensGlow.Diag("nomodel", "TX part present but optics ModelEntity is not valid");
         }
-    }
-
-    // TX charging visuals: lens material step plus a glow frame at the central lens (beam origin).
-    private static void UpdateLensGlow(RenderPart part, Vector3D origin, Pose pose)
-    {
-        var id = StatusIndicators.IdAt(origin);
-        float level = id == Guid.Empty ? 0f : LaserBeam.GlowLevel(id);
-        int step = LensGlow.Step(level);
-        if (LensGlow.Diagnostic)
-            LensGlow.Diag("part", $"TX part origin={origin} endpointId={(id == Guid.Empty ? "NONE" : id.ToString("N"))} level={level:F2} step={step} pending={LaserBeam.CurrentPending.Count} links={LaserBeam.CurrentLinks.Count}");
-        if (step != part.LensStep || !part.Model.Id.Equals(part.LensModel.Id))
-        {
-            LensGlow.Apply(part.Model, step);
-            part.LensStep = step;
-            part.LensModel = part.Model;
-        }
-        if (level < 0.05f)
-            return;
-        var world = part.Block.Data.GetWorldTransform();
-        var rotation = pose.Transform.Orientation;
-        var right = WorldTransform.TransformDirection((Vector3D)Vector3.Transform(Vector3.UnitX, rotation), world);
-        var up = WorldTransform.TransformDirection((Vector3D)Vector3.Transform(-Up, rotation), world);
-        var forward = WorldTransform.TransformDirection((Vector3D)pose.Forward, world);
-        // Central lens surface centre = beam origin (pivot + CentreOffset along the barrel axis).
-        LensGlow.Add(new LensGlow.Frame(WorldTransform.Transform(pose.Centre, world), forward, right, up, level));
     }
 
     private static Pose FindPose(Mount mount, Vector3D origin, List<RenderPose> tracking)

@@ -39,13 +39,6 @@ internal static class StatusIndicators
         if (old != state) Log.Write($"Status light {endpoint:N}: {old} -> {state} ({why}).");
     }
 
-    internal static Guid IdAt(Vector3D position)
-    {
-        foreach (var entry in States)
-            if ((entry.Value.Position - position).LengthSquared() < 1) return entry.Key;
-        return Guid.Empty;
-    }
-
     internal static LightState Get(Vector3D position)
     {
         foreach (var entry in States.Values)

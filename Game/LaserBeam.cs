@@ -26,11 +26,6 @@ internal static class LaserBeam
     private static readonly ConcurrentDictionary<Guid, PendingStart> Pending = new();
     internal static IReadOnlyCollection<KeyValuePair<Guid, PendingStart>> CurrentPending => Pending.ToArray();
     internal const double StartupSeconds = 2.4;   // power-up peak; WirelessLink activates then
-    internal const float OperatingGlow = 0.6f;
-    private const double FlashSeconds = 0.25, DecaySeconds = 0.4;
-    private sealed record Fade(long At, float From);
-    private static readonly ConcurrentDictionary<Guid, long> Activated = new();
-    private static readonly ConcurrentDictionary<Guid, Fade> Fades = new();
     private const double LoadGraceSeconds = 10;
     private static readonly ConcurrentDictionary<Guid, long> Started = new();
     private static readonly ConcurrentDictionary<Guid, byte> Suspended = new();
@@ -57,7 +52,6 @@ internal static class LaserBeam
     // Startup (power-up audio running, beam and transfer not yet active). Keeps its first timestamp.
     internal static void BeginStartup(Guid id, Scene scene, Vector3D start, Vector3D end)
     {
-        Fades.TryRemove(id, out _);
         Pending.AddOrUpdate(id, _ => new PendingStart(Stopwatch.GetTimestamp(), scene, start, end),
             (_, old) => old with { ServerScene = scene, Start = start, End = end });
     }
@@ -66,38 +60,6 @@ internal static class LaserBeam
     {
         if (Pending.TryRemove(id, out var pending))
             Enqueue(new Stop(id, pending.ServerScene, pending.Start, false, Stopwatch.GetTimestamp(), Cancel: true));
-        Fades.TryRemove(id, out _);
-    }
-
-    // TX lens glow level 0..1: charging ramp while pending, ignition flash then steady glow once active,
-    // a 0.4 s decay after a stop. A cancelled startup has no decay.
-    internal static float GlowLevel(Guid id)
-    {
-        if (Pending.TryGetValue(id, out var pending))
-        {
-            double t = Math.Clamp(PendingAge(pending) / StartupSeconds, 0, 1);
-            return (float)(t * t * (3 - 2 * t)) * 0.85f;
-        }
-        if (Started.ContainsKey(id))
-        {
-            if (Activated.TryGetValue(id, out long at) && Stopwatch.GetElapsedTime(at).TotalSeconds is var s && s < FlashSeconds)
-                return (float)(1 + (OperatingGlow - 1) * (s / FlashSeconds));
-            return OperatingGlow;
-        }
-        if (Fades.TryGetValue(id, out var fade))
-        {
-            double s = Stopwatch.GetElapsedTime(fade.At).TotalSeconds;
-            if (s < DecaySeconds)
-                return fade.From * (float)(1 - s / DecaySeconds);
-            Fades.TryRemove(id, out _);
-        }
-        return 0;
-    }
-
-    private static void StartFade(Guid id)
-    {
-        Fades[id] = new Fade(Stopwatch.GetTimestamp(), GlowLevel(id));
-        Activated.TryRemove(id, out _);
     }
 
     internal static double PendingAge(PendingStart pending) => Stopwatch.GetElapsedTime(pending.At).TotalSeconds;
@@ -123,16 +85,11 @@ internal static class LaserBeam
         Suspended.TryRemove(id, out _);
         if (isObstruction)
         {
-            if (Started.ContainsKey(id))
-                StartFade(id);
             if (Started.TryRemove(id, out _))
                 Enqueue(new Stop(id, scene, start, true, Stopwatch.GetTimestamp()));
         }
         else if (Pending.TryRemove(id, out var pending))
-        {
             Started[id] = pending.At;
-            Activated[id] = Stopwatch.GetTimestamp();
-        }
         else if (!Started.ContainsKey(id))
         {
             long now = Stopwatch.GetTimestamp();
@@ -166,8 +123,6 @@ internal static class LaserBeam
         Links.TryRemove(id, out var previous);
         if (Suspended.ContainsKey(id))
             return;
-        if (Started.ContainsKey(id))
-            StartFade(id);
         if (Started.TryRemove(id, out _) && previous is { IsObstruction: false })
             Enqueue(new Stop(id, previous.ServerScene, previous.Start, false, Stopwatch.GetTimestamp()));
     }
@@ -178,8 +133,6 @@ internal static class LaserBeam
         Started.Clear();
         Suspended.Clear();
         Pending.Clear();
-        Activated.Clear();
-        Fades.Clear();
         Stops.Clear();
         Volatile.Write(ref _runStart, 0);
     }
@@ -216,7 +169,6 @@ internal static class LaserBeam
     {
 #if WIRELESS_LINK
         OpticalTracking.Render(__instance.Entity.Scene, ____renderContracts);
-        LensGlow.Draw(__instance, ____renderContracts);
         foreach (var (id, link) in Links)
         {
             if (Hooks.IsBeamClient(__instance.Entity.Scene, link.ServerScene) && (link.IsObstruction || IsVisible(id)))
