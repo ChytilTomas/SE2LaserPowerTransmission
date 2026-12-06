@@ -620,8 +620,16 @@ internal static class WirelessPairing
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         timer.Tick += (_, _) => Refresh();
         commit.Tick += (_, _) => { commit.Stop(); SendSettings(); };
-        __instance.AttachedToVisualTree += (_, _) => { Refresh(); timer.Start(); InjectInfoLate(__instance); };
-        __instance.DetachedFromVisualTree += (_, _) => { timer.Stop(); commit.Stop(); panel.IsVisible = false; };
+        Action? unwatch = null;
+        __instance.AttachedToVisualTree += (_, _) =>
+        {
+            unwatch?.Invoke();
+            unwatch = WatchSelection(__instance, Refresh);
+            Refresh();
+            timer.Start();
+            InjectInfoLate(__instance);
+        };
+        __instance.DetachedFromVisualTree += (_, _) => { unwatch?.Invoke(); unwatch = null; timer.Stop(); commit.Stop(); panel.IsVisible = false; };
         pair.Click += (_, _) => { if (receivers.SelectedItem is Receiver choice) Send(choice.Id); };
         unpair.Click += (_, _) => Send(Guid.Empty);
         output.PropertyChanged += (_, e) => { if (e.Property == SliderControl.ValueProperty) Edited(); };
@@ -673,6 +681,9 @@ internal static class WirelessPairing
                 lastEdit = 0;
             }
             var state = Volatile.Read(ref reply.State);
+            var pace = state is null ? FastPoll : SlowPoll;   // poll quickly until the first answer
+            if (timer.Interval != pace)
+                timer.Interval = pace;
             panel.IsVisible = state is not null;
             if (state is not null)
             {
@@ -712,12 +723,30 @@ internal static class WirelessPairing
     private enum Role { Both, Tx, Rx }
 
     private readonly record struct Val(string Text, IBrush? Brush = null);
-    private static readonly IBrush Green = new SolidColorBrush(Color.Parse("#5BD669"));
-    private static readonly IBrush Amber = new SolidColorBrush(Color.Parse("#F2B84B"));
-    private static readonly IBrush Red = new SolidColorBrush(Color.Parse("#FF6B5E"));
-    private static readonly IBrush Blue = new SolidColorBrush(Color.Parse("#6FB8FF"));
-    private static readonly IBrush Muted = new SolidColorBrush(Color.Parse("#8C9AA6"));
-    private static readonly IBrush Accent = new SolidColorBrush(Color.Parse("#CFE6F5"));
+    // Avalonia objects need the UI thread; WirelessPairing's static constructor runs on the server thread, so build lazily.
+    private static IBrush? _green, _amber, _red, _blue, _muted, _accent;
+    private static IBrush Green => _green ??= new SolidColorBrush(Color.Parse("#5BD669"));
+    private static IBrush Amber => _amber ??= new SolidColorBrush(Color.Parse("#F2B84B"));
+    private static IBrush Red => _red ??= new SolidColorBrush(Color.Parse("#FF6B5E"));
+    private static IBrush Blue => _blue ??= new SolidColorBrush(Color.Parse("#6FB8FF"));
+    private static IBrush Muted => _muted ??= new SolidColorBrush(Color.Parse("#8C9AA6"));
+    private static IBrush Accent => _accent ??= new SolidColorBrush(Color.Parse("#CFE6F5"));
+
+    private static readonly TimeSpan FastPoll = TimeSpan.FromMilliseconds(100), SlowPoll = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>Call refresh the moment the terminal selection changes, instead of waiting for the next poll.</summary>
+    private static Action WatchSelection(Control view, Action refresh)
+    {
+        var vm = view.DataContext as ControlPanelViewModel;
+        void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == "BlockTerminalSelection")
+                refresh();
+        }
+        if (vm is not null)
+            vm.PropertyChanged += Changed;
+        return () => { if (vm is not null) vm.PropertyChanged -= Changed; };
+    }
 
     // Information area: all read-only telemetry, in the native right-hand panel under the stock block status.
     private static readonly ConditionalWeakTable<ControlPanelRightScreen, object> InfoAdded = new();
@@ -871,13 +900,18 @@ internal static class WirelessPairing
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         bool loggedSelection = false, loggedInfo = false;
         timer.Tick += (_, _) => Refresh();
-        __instance.AttachedToVisualTree += (_, _) => { Refresh(); timer.Start(); };
-        __instance.DetachedFromVisualTree += (_, _) => { timer.Stop(); panel.IsVisible = false; };
-        if (__instance.GetVisualRoot() is not null)
+        Action? unwatch = null;
+        void Begin()
         {
+            unwatch?.Invoke();
+            unwatch = WatchSelection(__instance, Refresh);
             Refresh();
             timer.Start();
         }
+        __instance.AttachedToVisualTree += (_, _) => Begin();
+        __instance.DetachedFromVisualTree += (_, _) => { unwatch?.Invoke(); unwatch = null; timer.Stop(); panel.IsVisible = false; };
+        if (__instance.GetVisualRoot() is not null)
+            Begin();
 
         void Refresh()
         {
@@ -900,6 +934,9 @@ internal static class WirelessPairing
                 loggedInfo = true;
                 Log.Write("Info panel: first telemetry received.");
             }
+            var pace = info is null ? FastPoll : TimeSpan.FromMilliseconds(500);
+            if (timer.Interval != pace)
+                timer.Interval = pace;
             panel.IsVisible = info is not null;
             if (info is not null)
             {
