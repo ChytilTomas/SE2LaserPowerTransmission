@@ -153,6 +153,8 @@ internal static class OpticalTracking
         internal RelativeTransform? YokeTransform;
         internal ColorHSV? Color;
         internal LightState? Light;
+        internal int LensStep = -1;
+        internal ModelEntity LensModel;
     }
     private static readonly ConcurrentDictionary<BlockRenderComponent, RenderPart> Parts = new();
 
@@ -313,7 +315,14 @@ internal static class OpticalTracking
         }
     }
 
-    internal static void Reset() => Volatile.Write(ref _snapshot, null);
+    private static readonly Dictionary<PowerableBlockComponent, long> UnpairedSince = new();
+    private const long ParkingDelayMs = 500;
+
+    internal static void Reset()
+    {
+        Volatile.Write(ref _snapshot, null);
+        UnpairedSince.Clear();
+    }
 
     internal static Aim? SavedAim(CubeBlockComponent block) =>
         block is FunctionalBlockComponent functional && Motions.TryGetValue(functional, out var motion) ? motion.Aim : null;
@@ -338,7 +347,16 @@ internal static class OpticalTracking
             var world = block.Data.GetWorldTransform();
             var pose = MakePose(mount, aim);
             if (!paused && WirelessPairing.Peer(block) == Guid.Empty && aim != mount.RestAim)
-                pose = Step(mount, block, mount.RestAim).Pose;
+            {
+                // Mechanical delay after unpairing, then return to parking.
+                long now = Environment.TickCount64;
+                if (!UnpairedSince.TryGetValue(block, out long since))
+                    UnpairedSince[block] = since = now;
+                if (now - since >= ParkingDelayMs)
+                    pose = Step(mount, block, mount.RestAim).Pose;
+            }
+            else
+                UnpairedSince.Remove(block);
             poses.Add(new RenderPose(mount, world.Position, pose));
         }
         Volatile.Write(ref _snapshot, new RenderSnapshot(scene, poses));
@@ -537,6 +555,7 @@ internal static class OpticalTracking
     {
         var snapshot = Volatile.Read(ref _snapshot);
         var tracking = snapshot is not null && Hooks.IsOpticsClient(scene, snapshot.Scene) ? snapshot.Poses : [];
+        LensGlow.BeginFrame();
         foreach (var entry in Parts)
         {
             var part = entry.Value;
@@ -566,6 +585,35 @@ internal static class OpticalTracking
             UpdateRenderPart(render, part.Grid.RenderRootEntity, part.Mount.Yoke, gridLocal * pose.Yoke,
                 ref part.Yoke, ref part.YokeTransform, color, recolor);
             part.Color = color;
+            if (part.Mount == Tx && part.Model.IsValid)
+                UpdateLensGlow(part, origin, pose);
+        }
+    }
+
+    // TX charging visuals: lens material step plus filament frames in front of both lenses.
+    private static void UpdateLensGlow(RenderPart part, Vector3D origin, Pose pose)
+    {
+        var id = StatusIndicators.IdAt(origin);
+        float level = id == Guid.Empty ? 0f : LaserBeam.GlowLevel(id);
+        int step = LensGlow.Step(level);
+        if (step != part.LensStep || !part.Model.Id.Equals(part.LensModel.Id))
+        {
+            LensGlow.Apply(part.Model, step);
+            part.LensStep = step;
+            part.LensModel = part.Model;
+        }
+        if (level < 0.05f)
+            return;
+        var world = part.Block.Data.GetWorldTransform();
+        var rotation = pose.Transform.Orientation;
+        var right = WorldTransform.TransformDirection((Vector3D)Vector3.Transform(Vector3.UnitX, rotation), world);
+        var up = WorldTransform.TransformDirection((Vector3D)Vector3.Transform(-Up, rotation), world);
+        var forward = WorldTransform.TransformDirection((Vector3D)pose.Forward, world);
+        foreach (float side in new[] { -1f, 1f })
+        {
+            // Lens centres in optics-model space (barrel axis +Y, 0.27 m above the pivot), nudged 3.5 cm off the lens face.
+            var local = pose.Transform.Position + Vector3.Transform(new Vector3(side * 1.03f, .085f, -.27f), rotation);
+            LensGlow.Add(new LensGlow.Frame(WorldTransform.Transform(local, world), forward, right, up, level));
         }
     }
 

@@ -39,6 +39,10 @@ internal sealed class WirelessLink(Guid id)
     private static bool _connecting;
     private Edge? _active;
     private string? _lastDisconnect;
+    // Startup runs from validated alignment and LOS to activation, timed to the power-up audio peak.
+    private const double StartupSeconds = LaserBeam.StartupSeconds;
+    private long _startingAt;
+    private bool _resume;
     private string _status = "Paired";
     private double _distance;
     private string _alignment = "Unavailable";
@@ -85,6 +89,8 @@ internal sealed class WirelessLink(Guid id)
             _session = server;
         }
 
+        if (!paused)
+            LaserBeam.NoteRunning(Guid.Empty);   // marks world run start, so only the first seconds count as 'loaded'
         Endpoints.Clear();
         Duplicates.Clear();
         foreach (var entity in server.GetEntitiesOfType<ConveyorComponent>())
@@ -158,7 +164,7 @@ internal sealed class WirelessLink(Guid id)
         _distance = Distance(tx, rx);
         _alignment = "Unavailable";
         _obstruction = "Not checked";
-        if (paused) { LaserBeam.Suspend(id); Wait("simulation paused"); return; }
+        if (paused) { _resume |= _active is not null; LaserBeam.Suspend(id); Wait("simulation paused"); return; }
         LaserBeam.NoteRunning(id);
         if (!tx.Enabled) { Wait("LPT TX switched off"); return; }
         if (!rx.Enabled) { Wait("LPT RX switched off"); return; }
@@ -224,6 +230,7 @@ internal sealed class WirelessLink(Guid id)
 
         _loggedObstruction = null;
         _obstruction = "Clear";
+        LaserBeam.ClearObstruction(id);   // the red diagnostic beam ends the moment LOS is restored
         if (trackingWait is not null) { Wait(trackingWait); return; }
         var wanted = new Edge(server, txSystem, a, rxSystem, b, tx.Entity, rx.Entity);
         if (_active is not null && _active != wanted)
@@ -259,6 +266,21 @@ internal sealed class WirelessLink(Guid id)
             if (Links.Values.Any(other => other._active is { } edge &&
                 (txNetwork.Contains(edge.Tx) || rxNetwork.Contains(edge.Tx))))
             { Wait("resource network already has a wireless link"); return; }
+            // Resume after pause and world load reconnect silently; every other connection runs the startup sequence.
+            if (!_resume && !LaserBeam.InLoadGrace)
+            {
+                long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (_startingAt == 0)
+                    _startingAt = now;
+                LaserBeam.BeginStartup(id, server.Scene, start, end);
+                if (System.Diagnostics.Stopwatch.GetElapsedTime(_startingAt, now).TotalSeconds < StartupSeconds)
+                {
+                    _status = "Starting";
+                    return;
+                }
+            }
+            _startingAt = 0;
+            _resume = false;
             _connecting = true;
             try
             {
@@ -493,6 +515,13 @@ internal sealed class WirelessLink(Guid id)
 
     private void Disconnect(string reason, bool retainPathCheck = false)
     {
+        if (reason != "simulation paused")
+            _resume = false;
+        if (_startingAt != 0)
+        {
+            _startingAt = 0;
+            LaserBeam.CancelStartup(id);
+        }
         if (!retainPathCheck)
         {
             _pathCheck = null;
