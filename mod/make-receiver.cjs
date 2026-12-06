@@ -121,8 +121,8 @@ function receiver(base,optics) {
   base.profile([0,0,0],up,[[-.32,1.58],[-.32,0]],dark);
   // Stepped azimuth drum with protective seal under the rotating yoke.
   base.cylinder([0,0,.42],up,1.5,.67,shell);
-  base.cylinder([0,0,0],up,.66,1.25,shell);
-  base.cylinder([0,0,.5],up,.36,1.08,dark);
+  base.cylinder([0,0,.035],up,.73,1.55,shell);
+  base.cylinder([0,0,.535],up,.29,1.3,dark);
   base.cylinder([0,0,.84],up,.34,.92,shell);
   base.cylinder([0,0,1.05],up,.1,.82,chrome);
   stage=2;
@@ -132,8 +132,8 @@ function receiver(base,optics) {
   }
   for(let i=0;i<8;i++){
     const a=i*tau/8+tau/16, u=[Math.cos(a),Math.sin(a),0], v=cross(up,u);
-    base.box([1.255*u[0],1.255*u[1],0],[.08,.4,.4],grey,u,v);
-    for(const s of [-1,1]) base.cylinder(add([1.3*u[0],1.3*u[1],s*.14],mul(v,.12)),u,.03,.022,chrome,6);
+    base.box([1.555*u[0],1.555*u[1],.035],[.08,.4,.4],grey,u,v);
+    for(const s of [-1,1]) base.cylinder(add([1.6*u[0],1.6*u[1],.035+s*.14],mul(v,.12)),u,.03,.022,chrome,6);
   }
   stage=0;
   // Integrated side modules: vented outer face, bolts, status light on both Y faces.
@@ -355,32 +355,27 @@ const pivot=receiver(base,optic), raised=[0,0,3.95];
 stage=0;
 yoke.beveledBox([0,0,-2.73],[5.16,.52,.17],.038,dark);
 for(const side of [-1,1]){
-  yoke.beveledBox([side*2.576,0,-1.346],[.15,.52,2.76],.033,shell);
-  yoke.cylinder([side*2.60,0,0],[side,0,0],.195,.268,grey,32,[0,1,0]);
-  yoke.cylinder([side*2.505,0,0],[side,0,0],.17,.12,chrome,24,[0,1,0]);
-  // Outer reinforcement only: the inner faces and optics clearance are unchanged.
-  stage=2;
   const X=(a,b)=>[side*a,side*b].sort((m,n)=>m-n);
-  yoke.hull([[-.36,-2.8],[.36,-2.8],[.36,-2.5],[.2,-1.9],[-.2,-1.9],[-.36,-2.5]],...X(2.64,2.72),dark,'x');
-  for(const [y,z] of [[-.25,-2.7],[.25,-2.7],[-.25,-2.55],[.25,-2.55]]) yoke.cylinder([side*2.725,y,z],[side,0,0],.03,.025,chrome,6,[0,1,0]);
-  yoke.hull([[-.2,-1.85],[.2,-1.85],[.22,-1.2],[.18,-.5],[-.18,-.5],[-.22,-1.2]],...X(2.645,2.695),grey,'x');
-  for(const y of [-1,1]) yoke.hull([[y*.22-.02,-1.8],[y*.22+.02,-1.8],[y*.22+.02,-.6],[y*.22-.02,-.6]],...X(2.64,2.705),dark,'x');
-  for(const z of [-1.6,-1.4,-1.2,-1.0,-.8]) yoke.box([side*2.695,0,z],[.02,.3,.05],dark);
-  for(const [y,z] of [[-.12,-1.75],[.12,-1.75],[-.12,-.65],[.12,-.65]]) yoke.cylinder([side*2.70,y,z],[side,0,0],.03,.02,chrome,6,[0,1,0]);
-  // Protective bearing housing with chrome cap and bolt ring.
-  yoke.cylinder([side*2.67,0,0],[side,0,0],.06,.33,dark,32,[0,1,0]);
-  yoke.cylinder([side*2.715,0,0],[side,0,0],.05,.2,chrome,24,[0,1,0]);
-  for(let i=0;i<8;i++){const t=i*tau/8+tau/16; yoke.cylinder([side*2.705,.28*Math.cos(t),.28*Math.sin(t)],[side,0,0],.02,.02,chrome,6,[0,1,0]);}
-  // Enclosed truss web from the pedestal to the arm, with a bolted top rail.
-  // Top edge follows the dish sweep envelope at -30..+90 deg elevation (checked below).
-  yoke.hull([[.9,-2.62],[1.52,-2.62],[1.52,-2.08],[.9,-2.36]].map(([x,z])=>[side*x,z]),-.1,.1,dark);
-  yoke.hull([[1.5,-2.62],[2.52,-2.62],[2.52,-1.35],[2,-1.62],[1.5,-2.08]].map(([x,z])=>[side*x,z]),-.1,.1,dark);
-  // Crossbar maintenance panels with vent slats and bolts.
-  for(const sy of [-1,1]){
-    yoke.box([side*1.5,sy*.265,-2.73],[.9,.03,.08],grey);
-    for(const o of [-.3,-.15,0,.15,.3]) yoke.box([side*1.5+o,sy*.28,-2.73],[.04,.014,.05],dark);
-    for(const o of [-.4,.4]) yoke.cylinder([side*1.5+o,sy*.285,-2.73],[0,sy,0],.02,.02,chrome,6,[1,0,0]);
-  }
+  const S=poly=>poly.map(([x,z])=>[side*x,z]);
+  stage=0;
+  // Sculpted arm: massive foot following the dish sweep envelope, tapering column, bearing boss.
+  yoke.hull(S([[1,-2.8],[1.5,-2.8],[1.5,-2.08],[1,-2.3]]),-.55,.55,dark);
+  yoke.hull(S([[1.5,-2.8],[2.85,-2.8],[2.85,-1.35],[2.52,-1.35],[2,-1.62],[1.5,-2.08]]),-.55,.55,shell);
+  yoke.hull([[-.5,-1.4],[.5,-1.4],[.42,-.7],[.36,.2],[-.36,.2],[-.42,-.7]],...X(2.5,2.85),shell,'x');
+  // Protective bearing housing (inner face recessed 20 mm to avoid a coplanar face with the column).
+  yoke.cylinder([side*2.76,0,0],[side,0,0],.46,.5,dark,40,[0,1,0]);
+  yoke.cylinder([side*2.56,0,0],[side,0,0],.06,.55,grey,40,[0,1,0]);
+  yoke.cylinder([side*2.505,0,0],[side,0,0],.17,.12,chrome,24,[0,1,0]);
+  stage=2;
+  yoke.cylinder([side*2.97,0,0],[side,0,0],.06,.36,grey,32,[0,1,0]);
+  yoke.cylinder([side*3.0,0,0],[side,0,0],.04,.16,chrome,24,[0,1,0]);
+  for(let i=0;i<10;i++){const t=i*tau/10; yoke.cylinder([side*2.955,.44*Math.cos(t),.44*Math.sin(t)],[side,0,0],.02,.022,chrome,6,[0,1,0]);}
+  // Foot outer face: vented service panel with bolts; column armour plate.
+  yoke.box([side*2.85,0,-2.05],[.02,.8,.6],dark);
+  for(let i=0;i<6;i++) yoke.box([side*2.86,0,-2.28+i*.11],[.014,.7,.035],grey);
+  for(const y of [-.46,.46]) for(const z of [-2.45,-1.65]) yoke.cylinder([side*2.86,y,z],[side,0,0],.025,.025,chrome,6,[0,1,0]);
+  yoke.box([side*2.85,0,-.75],[.04,.5,.9],grey);
+  for(const y of [-.18,.18]) for(const z of [-1.1,-.4]) yoke.cylinder([side*2.875,y,z],[side,0,0],.025,.022,chrome,6,[0,1,0]);
   stage=0;
 }
 // Rotating turntable and collar: the dish sweep reaches 0.09 m above the crossbar, so the
