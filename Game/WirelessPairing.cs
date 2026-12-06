@@ -698,10 +698,16 @@ internal static class WirelessPairing
     // Information area: all read-only telemetry, in the native right-hand panel under the stock block status.
     private static void AddInfo(ControlPanelRightScreen __instance, bool loadXaml)
     {
-        if (!loadXaml ||
-            __instance.GetLogicalDescendants().OfType<ScrollViewer>().FirstOrDefault(view => view.Content is ItemsControl) is not
-            { Content: ItemsControl items } scroll)
+        if (!loadXaml)
             return;
+        if (__instance.GetLogicalDescendants().OfType<ScrollViewer>().FirstOrDefault(view => view.Content is ItemsControl) is not
+            { Content: ItemsControl items } scroll)
+        {
+            Log.Write("Info panel: no ScrollViewer with an ItemsControl in ControlPanelRightScreen; telemetry panel not added. " +
+                "ScrollViewers: " + string.Join(", ", __instance.GetLogicalDescendants().OfType<ScrollViewer>().Select(v => v.Content?.GetType().Name ?? "null")));
+            return;
+        }
+        Log.Write("Info panel: added to the terminal right panel.");
 
         var groups = new List<(StackPanel Box, Role Role)>();
         var rows = new List<(StackPanel Host, TextBlock Value, Role Role, Func<InfoState, string> Text)>();
@@ -806,6 +812,7 @@ internal static class WirelessPairing
         Session? server = null;
         var reply = new Mailbox();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        bool loggedSelection = false, loggedInfo = false;
         timer.Tick += (_, _) => Refresh();
         __instance.AttachedToVisualTree += (_, _) => { Refresh(); timer.Start(); };
         __instance.DetachedFromVisualTree += (_, _) => { timer.Stop(); panel.IsVisible = false; };
@@ -821,6 +828,16 @@ internal static class WirelessPairing
                 reply = new Mailbox();
             }
             var info = Volatile.Read(ref reply.Info);
+            if (!loggedSelection && (selected != default || __instance.DataContext is not null))
+            {
+                loggedSelection = true;
+                Log.Write($"Info panel: data context {__instance.DataContext?.GetType().Name ?? "null"}, selected block {(selected == default ? "none" : "found")}, server {(server is null ? "none" : "ok")}.");
+            }
+            if (!loggedInfo && info is not null)
+            {
+                loggedInfo = true;
+                Log.Write("Info panel: first telemetry received.");
+            }
             panel.IsVisible = info is not null;
             if (info is not null)
             {
