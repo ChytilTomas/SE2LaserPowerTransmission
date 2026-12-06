@@ -116,12 +116,12 @@ function transmitter(base, optics) {
   }
   stage=2;
   // The face UVs map the stock Terminal texture to the entire display.
-  base.beveledBox([2.075,.442,-.408],[.106,.40,.48],.026,dark);
-  base.beveledBox([2.123,.442,-.408],[.060,.348,.425],.016,chrome);
-  base.box([2.147,.442,-.408],[.022,.295,.375],dark);
+  base.beveledBox([2.075,.442,-.408],[.106,.29,.44],.026,dark);
+  base.beveledBox([2.123,.442,-.408],[.060,.24,.39],.016,chrome);
+  base.box([2.147,.442,-.408],[.022,.186,.336],dark);
   base.faces.push({
     material:'Terminal', stage,
-    points:[[2.159,.313,-.576],[2.159,.571,-.576],[2.159,.571,-.240],[2.159,.313,-.240]],
+    points:[[2.159,.367,-.558],[2.159,.517,-.558],[2.159,.517,-.258],[2.159,.367,-.258]],
     uv:[[0,1],[1,1],[1,0],[0,0]]
   });
   stage=1;
@@ -290,7 +290,7 @@ const battery = read(path.join(vanilla,'Blocks/Batteries/Battery/250/Battery250_
 const terminal = battery.$Value.Manipulator.Dummies.Changed.find(item=>item.Value?.Name==='TerminalRight').Value;
 // Model geometry and the block definition share the SDK's 0.125 m offset.
 terminal.Transform.Transform.Position={X:2.284,Y:-.317,Z:.533};
-terminal.Scale={X:.258,Y:.336,Z:.05};
+terminal.Scale={X:.15,Y:.3,Z:.05};
 terminal.SupportingFracture={Id:'Fracture_02'};
 const block = stem+'_BlockModelDefinition.partialdef';
 const blockDoc = read(block);

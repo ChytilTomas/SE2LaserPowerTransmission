@@ -113,12 +113,12 @@ function receiver(base,optics) {
   }
   stage=2;
   // Match the transmitter's dark bezel, chrome frame and native terminal face.
-  base.beveledBox([1.711,0,-1.04],[.179,.40,.366],.025,dark);
-  base.beveledBox([1.809,0,-1.04],[.084,.348,.316],.016,chrome);
-  base.box([1.852,0,-1.04],[.018,.295,.286],dark);
+  base.beveledBox([1.711,0,-1.04],[.179,.29,.40],.025,dark);
+  base.beveledBox([1.809,0,-1.04],[.084,.24,.37],.016,chrome);
+  base.box([1.852,0,-1.04],[.018,.186,.34],dark);
   base.faces.push({
     material:'Terminal', stage,
-    points:[[1.862,-.129,-1.164],[1.862,.129,-1.164],[1.862,.129,-.916],[1.862,-.129,-.916]],
+    points:[[1.862,-.075,-1.19],[1.862,.075,-1.19],[1.862,.075,-.89],[1.862,-.075,-.89]],
     uv:[[0,1],[1,1],[1,0],[0,0]]
   });
   stage=1;
@@ -338,7 +338,7 @@ const tx = read(path.join(source,asset,'TX/LaserPowerTX_BlockModelDefinition.par
 const terminal = tx.$Value.Manipulator.Dummies.Changed.find(item=>item.Value?.Name==='TerminalRight').Value;
 // Model geometry and the block definition share the SDK's 0.125 m offset.
 terminal.Transform.Transform.Position={X:1.987,Y:.125,Z:1.165};
-terminal.Scale={X:.258,Y:.248,Z:.05};
+terminal.Scale={X:.15,Y:.3,Z:.05};
 terminal.SupportingFracture={Id:'Fracture_02'};
 const block = stem+'_BlockModelDefinition.partialdef';
 const blockDoc = read(block);
