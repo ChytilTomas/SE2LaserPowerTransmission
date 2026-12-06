@@ -356,6 +356,30 @@ internal static class FundedLink
         end.DistanceM = metres;
     }
 
+    /// <summary>
+    /// Pairing check: can each endpoint's network supply the active operating power (native available minus consumed, plus what the
+    /// endpoint already draws)? Null when yes or when the statistic is unavailable.
+    /// </summary>
+    internal static string? PairPowerRejection(PowerableBlockComponent tx, PowerableBlockComponent rx, double distance)
+    {
+        if (Electricity() is not { } electricity)
+            return null;
+        decimal metres = Balance.Clamp(double.IsFinite(distance) ? (decimal)distance : Balance.MinDistanceM);
+        return Shortfall("transmitter", tx, Balance.TxActiveRaw(metres), electricity) ??
+               Shortfall("receiver", rx, Balance.RxActiveRaw, electricity);
+    }
+
+    private static string? Shortfall(string role, PowerableBlockComponent block, long need, StringId electricity)
+    {
+        if (block.Grid?.Entity.TryGet<ResourceDistributorComponent>() is not { } distributor ||
+            distributor.TryGetResourceStats(electricity) is not { } stats)
+            return null;
+        long own = Ends.TryGetValue(block.Entity, out var end) ? end.Op.Demand : 0;
+        long spare = stats.AvailableResources.RawValue - stats.ConsumedResources.RawValue + own;
+        return spare >= need ? null
+            : $"Not enough power: the {role} network has {Units.Power(Math.Max(0, spare))} free, operating power needs {Units.Power(need)}";
+    }
+
     /// <summary>Null when both endpoints run. Otherwise why the link cannot (yet) transmit, for the waiting status.</summary>
     internal static string? OperatingWait(PowerableBlockComponent tx, PowerableBlockComponent rx)
     {

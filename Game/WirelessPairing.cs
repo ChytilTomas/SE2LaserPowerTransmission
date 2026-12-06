@@ -336,11 +336,18 @@ internal static class WirelessPairing
                     IsRx(target) && Peer(target) == Guid.Empty && owner.Equals(Owner(target)) &&
                     !ReferenceEquals(block.Grid, target.Grid))
                 {
-                    SetPeer(target, id);
-                    SetPeer(block, receiver);
 #if DIRECTIONAL_POWER
-                    PairedNow.Add(id);
+                    if (FundedLink.PairPowerRejection(block, target, WirelessLink.Distance(block, target)) is { } noPower)
+                        error = noPower;
+                    else
 #endif
+                    {
+                        SetPeer(target, id);
+                        SetPeer(block, receiver);
+#if DIRECTIONAL_POWER
+                        PairedNow.Add(id);
+#endif
+                    }
                 }
                 else
                     error = "Receiver unavailable or already paired";
@@ -704,6 +711,14 @@ internal static class WirelessPairing
 
     private enum Role { Both, Tx, Rx }
 
+    private readonly record struct Val(string Text, IBrush? Brush = null);
+    private static readonly IBrush Green = new SolidColorBrush(Color.Parse("#5BD669"));
+    private static readonly IBrush Amber = new SolidColorBrush(Color.Parse("#F2B84B"));
+    private static readonly IBrush Red = new SolidColorBrush(Color.Parse("#FF6B5E"));
+    private static readonly IBrush Blue = new SolidColorBrush(Color.Parse("#6FB8FF"));
+    private static readonly IBrush Muted = new SolidColorBrush(Color.Parse("#8C9AA6"));
+    private static readonly IBrush Accent = new SolidColorBrush(Color.Parse("#CFE6F5"));
+
     // Information area: all read-only telemetry, in the native right-hand panel under the stock block status.
     private static readonly ConditionalWeakTable<ControlPanelRightScreen, object> InfoAdded = new();
 
@@ -735,96 +750,113 @@ internal static class WirelessPairing
         Log.Write("Info panel: added to the terminal right panel.");
 
         var groups = new List<(StackPanel Box, Role Role)>();
-        var rows = new List<(StackPanel Host, TextBlock Value, Role Role, Func<InfoState, string> Text)>();
+        var rows = new List<(Grid Host, TextBlock Value, Role Role, Func<InfoState, Val> Text)>();
         StackPanel? box = null;
         var role = Role.Both;
 
         void Group(string title, Role groupRole)
         {
             role = groupRole;
-            box = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-            var header = new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 2) };
+            box = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var header = new TextBlock { Text = title, FontWeight = FontWeight.Bold, Foreground = Accent, Margin = new Thickness(0, 0, 0, 2) };
             header.Classes.Add("ResourceInfo");
             box.Children.Add(header);
             groups.Add((box, groupRole));
         }
 
-        void Row(string label, Func<InfoState, string> text, Role? rowRole = null)
+        // Short label column, value column wraps instead of running out of the panel.
+        void Row(string label, Func<InfoState, Val> text, Role? rowRole = null)
         {
-            var name = new TextBlock { Text = label };
+            var name = new TextBlock { Text = label, Foreground = Muted };
             var value = new TextBlock { TextWrapping = TextWrapping.Wrap };
             name.Classes.Add("ResourceInfo");
             value.Classes.Add("ResourceInfo");
-            var host = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { name, value } };
+            var host = new Grid { ColumnDefinitions = new ColumnDefinitions("92,*") };
+            Grid.SetColumn(value, 1);
+            host.Children.Add(name);
+            host.Children.Add(value);
             box!.Children.Add(host);
             rows.Add((host, value, rowRole ?? role, text));
         }
 
-        static string Mode(OpState state) => state switch
+        static Val Mode(OpState state) => state switch
         {
-            OpState.Off => "Off", OpState.Standby => "Standby", OpState.Starting => "Starting",
-            OpState.Running => "Active", _ => "Shut down, insufficient power"
+            OpState.Off => new("○ Off", Muted), OpState.Standby => new("● Standby", Blue), OpState.Starting => new("● Starting", Amber),
+            OpState.Running => new("● Active", Green), _ => new("✗ Shut down", Red)
         };
         static OpState Own(InfoState i) => i.Transmitter ? i.Power.TxOp : i.Power.RxOp;
         static long Required(InfoState i) => i.Transmitter ? i.Power.TxRequired : i.Power.RxRequired;
         static long Supplied(InfoState i) => (i.Transmitter ? i.Power.TxSupplied : i.Power.RxSupplied) ? Required(i) : 0;
+        static Val Plain(string text) => new(text);
+        static string Short(string text) => text.Length <= 28 ? text : text[..27] + "…";
 
-        Group("Link", Role.Both);
-        Row("Connection:", i => i.Link.Connection);
-        Row("Paired receiver:", i => i.Paired ? i.Partner : "None", Role.Tx);
-        Row("Paired transmitter:", i => i.Paired ? i.Partner : "None", Role.Rx);
-        Row("Distance:", i => double.IsFinite(i.Link.Distance) ? Units.Distance((decimal)i.Link.Distance) : "Unavailable");
-        Row("Alignment:", i => i.Link.Alignment);
-        Row("Line of sight:", i => i.Link.Path);
+        Group("LINK", Role.Both);
+        Row("Status", i =>
+        {
+            string c = i.Link.Connection;
+            if (c == "Connected") return new("● Connected", Green);
+            if (!i.Paired) return new("○ Unpaired", Muted);
+            if (c is "Paired" or "Starting" or "Paused" || c.Contains("wait", StringComparison.OrdinalIgnoreCase) || c.Contains("align", StringComparison.OrdinalIgnoreCase))
+                return new("● " + Short(c), Amber);
+            return new("✗ " + Short(c), Red);
+        });
+        Row("Receiver", i => i.Paired ? Plain(Short(i.Partner)) : new("None", Muted), Role.Tx);
+        Row("Transmitter", i => i.Paired ? Plain(Short(i.Partner)) : new("None", Muted), Role.Rx);
+        Row("Distance", i => double.IsFinite(i.Link.Distance) ? Plain(Units.Distance((decimal)i.Link.Distance)) : new("-", Muted));
+        Row("Aim", i => i.Link.Alignment == "Aligned" ? new("✓ Aligned", Green) : i.Link.Alignment == "Unavailable" ? new("-", Muted) : new("… " + Short(i.Link.Alignment), Amber));
+        Row("Path", i => i.Link.Path switch
+        {
+            "Clear" => new("✓ Clear", Green), "Blocked" => new("✗ Blocked", Red), _ => new("-", Muted)
+        });
 
-        Group("Operating power", Role.Both);
-        Row("Resource:", _ => "Electricity");
-        Row("State:", i => Mode(Own(i)));
-        // Same wording as the native consumer lines of other blocks (antenna, ...).
-        Row("Max Input:", i => Units.Power(i.Transmitter
+        Group("OPERATING POWER", Role.Both);
+        Row("Mode", i => Mode(Own(i)));
+        Row("Max", i => Plain(Units.Power(i.Transmitter
             ? FundedLink.Balance.TxActiveRaw(double.IsFinite(i.Link.Distance) ? (decimal)i.Link.Distance : FundedLink.Balance.MinDistanceM)
-            : FundedLink.Balance.RxActiveRaw));
-        Row("Current Max Input:", i => Units.Power(Required(i)));
-        Row("Current Input:", i => Units.Power(Supplied(i)));
+            : FundedLink.Balance.RxActiveRaw)));
+        Row("Requested", i => Required(i) > 0 ? Plain(Units.Power(Required(i))) : new("0", Muted));
+        Row("Received", i => Required(i) == 0 ? new("0", Muted)
+            : Supplied(i) >= Required(i) ? new($"✓ {Units.Power(Supplied(i))}", Green)
+            : new($"✗ {Units.Power(Supplied(i))} of {Units.Power(Required(i))}", Red));
 
-        Group("Transmission", Role.Tx);
-        Row("Power draw:", i => Units.Power(i.Power.TxDraw));
-        Row("Total consumption:", i => Units.Power(Supplied(i) + i.Power.TxDraw));
-        Row("Efficiency:", i => Units.Percent(Fx.Dec(i.Power.Efficiency)));
-        Row("Losses:", i => Units.Power(i.Power.LossPower));
-        Row("Configured maximum output:", i => Units.Power(i.Power.Rated));
+        Group("TRANSMIT ▲", Role.Tx);
+        Row("Link draw", i => i.Power.TxDraw > 0 ? new(Units.Power(i.Power.TxDraw), Green) : new("0", Muted));
+        Row("Total draw", i => Plain(Units.Power(Supplied(i) + i.Power.TxDraw)));
+        Row("Efficiency", i => Plain(Units.Percent(Fx.Dec(i.Power.Efficiency))));
+        Row("Loss", i => i.Power.LossPower > 0 ? new(Units.Power(i.Power.LossPower), Amber) : new("0", Muted));
+        Row("Max output", i => Plain(Units.Power(i.Power.Rated)));
 
-        Group("Reception", Role.Rx);
-        Row("Gross received power:", i => Units.Power(i.Power.RxGross));
-        Row("Net power to local grid:", i => Units.Power(i.Power.RxGross - Supplied(i)));
-        Row("Efficiency:", i => Units.Percent(Fx.Dec(i.Power.Efficiency)));
+        Group("RECEIVE ▼", Role.Rx);
+        Row("Gross", i => i.Power.RxGross > 0 ? new(Units.Power(i.Power.RxGross), Green) : new("0", Muted));
+        Row("Net to grid", i => Plain(Units.Power(i.Power.RxGross - Supplied(i))));
+        Row("Efficiency", i => Plain(Units.Percent(Fx.Dec(i.Power.Efficiency))));
 
-        Group("Energy", Role.Both);
-        Row("Cumulative transmitted:", i => Units.Energy(i.Power.EnergyTx), Role.Tx);
-        Row("Cumulative losses (session):", i => Units.Energy(i.Power.EnergyLoss), Role.Tx);
-        Row("Cumulative received:", i => Units.Energy(i.Power.EnergyRx), Role.Rx);
+        Group("ENERGY", Role.Both);
+        Row("Sent", i => Plain(Units.Energy(i.Power.EnergyTx)), Role.Tx);
+        Row("Lost", i => Plain(Units.Energy(i.Power.EnergyLoss)), Role.Tx);
+        Row("Received", i => Plain(Units.Energy(i.Power.EnergyRx)), Role.Rx);
 
-        Group("Battery protection", Role.Tx);
-        Row("Status:", i => !i.Power.Settings.ProtectBattery ? "Off"
-            : i.Power.Limiting ? "Limiting, transmission draw stopped" : "Active");
-        Row("Minimum charge:", i => i.Power.Settings.ProtectBattery ? $"{i.Power.Settings.MinBatteryPct:0} %" : "-");
-        Row("Network charge:", i => !i.Power.Settings.ProtectBattery ? "-"
-            : i.Power.ChargePct is { } charge ? $"{charge:0.#} %" : "No batteries");
+        Group("BATTERY GUARD", Role.Tx);
+        Row("Mode", i => !i.Power.Settings.ProtectBattery ? new("○ Off", Muted)
+            : i.Power.Limiting ? new("▼ Limiting", Red) : new("● Active", Green));
+        Row("Minimum", i => i.Power.Settings.ProtectBattery ? Plain($"{i.Power.Settings.MinBatteryPct:0} %") : new("-", Muted));
+        Row("Charge", i => !i.Power.Settings.ProtectBattery ? new("-", Muted)
+            : i.Power.ChargePct is { } charge ? new($"{charge:0.#} %", i.Power.Limiting ? Red : Green) : new("No batteries", Muted));
 
-        Group("Diagnostics", Role.Both);
-        Row("Insufficient power:", i =>
+        Group("DIAGNOSTICS", Role.Both);
+        Row("Status", i =>
         {
             var found = new List<string>();
             if (Own(i) is OpState.Starting or OpState.Starved && (i.Transmitter ? i.Power.TxDiagnostic : i.Power.RxDiagnostic) is { } own)
-                found.Add($"this {(i.Transmitter ? "transmitter" : "receiver")}: {own}");
+                found.Add($"This {(i.Transmitter ? "TX" : "RX")}: {own}");
             if ((i.Transmitter ? i.Power.RxDiagnostic : i.Power.TxDiagnostic) is { } other &&
                 (i.Transmitter ? i.Power.RxOp : i.Power.TxOp) is OpState.Starting or OpState.Starved)
-                found.Add($"{(i.Transmitter ? "receiver" : "transmitter")}: {other}");
+                found.Add($"{(i.Transmitter ? "RX" : "TX")}: {other}");
             if (i.Transmitter && i.Power.Limiting)
-                found.Add("battery protection below minimum charge");
+                found.Add("Battery below minimum");
             if (i.Power.Fault is { } fault)
-                found.Add($"link fault: {fault}");
-            return found.Count == 0 ? "None" : string.Join("; ", found);
+                found.Add($"Fault: {fault}");
+            return found.Count == 0 ? new("✓ OK", Green) : new("✗ " + string.Join("\n✗ ", found), Red);
         });
 
         var panel = new StackPanel { IsVisible = false };
@@ -879,7 +911,12 @@ internal static class WirelessPairing
                     if (host.IsVisible != visible)
                         host.IsVisible = visible;
                     if (visible)
-                        SetText(value, text(info));
+                    {
+                        var shown = text(info);
+                        SetText(value, shown.Text);
+                        if (!ReferenceEquals(value.Foreground, shown.Brush))
+                            value.Foreground = shown.Brush;   // null = the theme's text colour
+                    }
                 }
             }
             if (server is not null && selected != default)
