@@ -122,7 +122,20 @@ internal sealed class WirelessLink(Guid id)
             link.Update(server, tx, rx, paused);
             Statuses[key] = new WirelessPairing.Status(link._status, link._distance, link._alignment, link._obstruction);
         }
+        foreach (var endpoint in Endpoints.Values)
+            StatusIndicators.Set(WirelessPairing.Id(endpoint), endpoint.Data.GetWorldTransform().Position, IndicatorState(endpoint),
+                $"functional {endpoint.Functional}, enabled {endpoint.Enabled}, supplied {endpoint.Supplied}");
         OpticalTracking.Publish(server.Scene, Endpoints.Values, paused);
+    }
+
+    // No glow unless the block is built, switched on and supplied. Red: path blocked. Amber: standby, unpaired or tracking.
+    private static LightState IndicatorState(PowerableBlockComponent block)
+    {
+        if (!block.Functional || !block.Enabled || !block.Supplied) return LightState.Off;
+        var tx = WirelessPairing.IsTx(block) ? WirelessPairing.Id(block) : WirelessPairing.Peer(block);
+        if (!Links.TryGetValue(tx, out var link)) return LightState.Amber;
+        if (link._status == "Connected") return LightState.Green;
+        return link._obstruction is "Blocked" or "Query unavailable" ? LightState.Red : LightState.Amber;
     }
 
     private static bool TryPair(Guid key, out PowerableBlockComponent tx, out PowerableBlockComponent rx)

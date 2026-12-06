@@ -23,6 +23,10 @@
         "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
       },
       {
+        "MaterialName": "EmissiveOff",
+        "MaterialReference": "d2648963-ef2b-442d-af7b-ee3d79dad677"
+      },
+      {
         "MaterialName": "LaserPowerCollectorGold",
         "MaterialReference": "52cd4ceb-b751-401d-a3a6-dd76696406cb"
       },
@@ -44,6 +48,7 @@
           "PaintedMetalDarker",
           "Chrome",
           "PaintedMetalGrey",
+          "EmissiveOff",
           "LaserPowerCollectorGold",
           "PaintedMetalYellow",
           "Terminal"

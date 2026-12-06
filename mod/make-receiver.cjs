@@ -14,7 +14,7 @@ const read = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/,
 const write = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
 const asset = 'Assets';
 const refs = {};
-for (const name of ['PaintedMetalColorable','PaintedMetalGrey','PaintedMetalDarker','Chrome','PaintedMetalYellow','Terminal']) {
+for (const name of ['PaintedMetalColorable','PaintedMetalGrey','PaintedMetalDarker','Chrome','PaintedMetalYellow','Terminal','EmissiveOff']) {
   refs[name] = read(path.join(vanilla, 'BlockMaterials', name + '.def')).$Value.Guid;
 }
 const shell = 'PaintedMetalColorable', grey = 'PaintedMetalGrey', dark = 'PaintedMetalDarker';
@@ -110,6 +110,11 @@ function receiver(base,optics) {
     base.box([x*1.17,0,-.52],[.33,.75,.73],grey);
     base.cylinder([x*1.36,0,-.22],[x,0,0],.17,.30,dark,32,[0,1,0]);
     base.cylinder([x*1.44,0,-.22],[x,0,0],.10,.20,chrome,24,[0,1,0]);
+    for(const s of [-1,1]){
+      // Status light: recoloured by the plugin.
+      base.box([x*1.17,s*.385,-.52],[.26,.02,.1],dark);
+      base.box([x*1.17,s*.397,-.52],[.2,.012,.05],'EmissiveOff');
+    }
   }
   stage=3;
   // Match the transmitter's dark bezel, chrome frame and native terminal face.

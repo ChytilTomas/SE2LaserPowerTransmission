@@ -31,8 +31,12 @@
         "MaterialReference": "ea603341-6e46-42f7-afae-ce60b8848ec5"
       },
       {
-        "MaterialName": "EmissiveGreen",
-        "MaterialReference": "78f2cbaa-112e-4068-99e7-c146d4da58f2"
+        "MaterialName": "EmissiveOff",
+        "MaterialReference": "d2648963-ef2b-442d-af7b-ee3d79dad677"
+      },
+      {
+        "MaterialName": "PaintedMetalYellow",
+        "MaterialReference": "d74fe97a-dbf1-4b0f-8e1b-90f6fa3b1b27"
       },
       {
         "MaterialName": "Terminal",
@@ -50,7 +54,8 @@
           "PaintedMetalGrey",
           "LaserPowerCyanLens",
           "Rubber",
-          "EmissiveGreen",
+          "EmissiveOff",
+          "PaintedMetalYellow",
           "Terminal"
         ],
         "Transformations": {

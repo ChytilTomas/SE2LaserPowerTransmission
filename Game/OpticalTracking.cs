@@ -149,6 +149,7 @@ internal static class OpticalTracking
         internal RelativeTransform? Transform;
         internal RelativeTransform? YokeTransform;
         internal ColorHSV? Color;
+        internal LightState? Light;
     }
     private static readonly ConcurrentDictionary<BlockRenderComponent, RenderPart> Parts = new();
 
@@ -501,6 +502,12 @@ internal static class OpticalTracking
                 part.Model = default;
                 part.Yoke = default;
                 continue;
+            }
+            var light = StatusIndicators.Get(part.Block.Data.GetWorldTransform().Position);
+            if (part.Light != light)
+            {
+                StatusIndicators.Apply(entry.Key, part.Mount.Base, light);
+                part.Light = light;
             }
             var origin = part.Block.Data.GetWorldTransform().Position;
             var pose = FindPose(part.Mount, origin, tracking);

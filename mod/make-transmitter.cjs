@@ -14,11 +14,11 @@ const read = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/,
 const write = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
 const asset = 'Assets';
 const refs = {};
-for (const name of ['PaintedMetalColorable','PaintedMetalGrey','PaintedMetalDarker','Chrome','Rubber','EmissiveGreen','Terminal']) {
+for (const name of ['PaintedMetalColorable','PaintedMetalGrey','PaintedMetalDarker','Chrome','Rubber','EmissiveOff','Terminal','PaintedMetalYellow','WarningStripes']) {
   refs[name] = read(path.join(vanilla, 'BlockMaterials', name + '.def')).$Value.Guid;
 }
 const shell = 'PaintedMetalColorable', grey = 'PaintedMetalGrey', dark = 'PaintedMetalDarker';
-const chrome = 'Chrome', rubber = 'Rubber';
+const chrome = 'Chrome', rubber = 'Rubber', yellow = 'PaintedMetalYellow', stripes = 'WarningStripes';
 const cyan = 'LaserPowerCyanLens';
 refs[cyan] = read(path.join(source,asset,'TX',cyan+'.def')).$Value.Guid;
 
@@ -90,7 +90,20 @@ function mesh() {
     const u=unit(cross(Math.abs(axis[2])>.9?xAxis:up,axis));
     cylinder(lerp(a,b,.5),axis,Math.hypot(...sub(b,a))+.01,r,material,segments,u);
   }
-  return {faces,box,beveledBox,profile,cylinder,rod};
+  // Convex prism: xz polygon extruded between y0 and y1, faces oriented outward.
+  function hull(poly,y0,y1,material,axis='y'){
+    const pt=(i,y)=>axis==='x'?[y,poly[i][0],poly[i][1]]:[poly[i][0],y,poly[i][1]];
+    const all=poly.flatMap((_,i)=>[pt(i,y0),pt(i,y1)]);
+    const c=mul(all.reduce((a,b)=>add(a,b)),1/all.length);
+    const put=points=>{
+      const n=cross(sub(points[1],points[0]),sub(points[2],points[0]));
+      const m=mul(points.reduce((a,b)=>add(a,b)),1/points.length);
+      emit(n.reduce((t,v,i)=>t+v*(m[i]-c[i]),0)<0?[...points].reverse():points,material);
+    };
+    put(poly.map((_,i)=>pt(i,y0))); put(poly.map((_,i)=>pt(i,y1)));
+    for(let i=0;i<poly.length;i++){const k=(i+1)%poly.length; put([pt(i,y0),pt(k,y0),pt(k,y1),pt(i,y1)]);}
+  }
+  return {faces,box,beveledBox,profile,cylinder,rod,hull};
 }
 
 function transmitter(base, optics) {
@@ -113,6 +126,61 @@ function transmitter(base, optics) {
     base.cylinder([x*1.64,-.052,-.43],barrel,.07,.22,rubber);
     for(let i=-2;i<=2;i++) base.box([x*1.64,-.097,-.43+i*.065],[.34,.04,.021],chrome);
     base.box([x*1.76,-.028,-.90],[.11,.05,.22],cyan);
+  }
+  stage=2;
+  // Static azimuth stator under the rotating yoke (rotor is in the Yoke model).
+  stage=0;
+  base.cylinder([0,0,-1.05],up,.08,.88,dark);
+  base.cylinder([0,0,-.82],up,.46,.74,grey);
+  base.cylinder([0,0,-.60],up,.05,.78,chrome);
+  stage=2;
+  for(let i=0;i<12;i++){
+    const t=i*tau/12+tau/24;
+    base.cylinder([.82*Math.cos(t),.82*Math.sin(t),-1.005],up,.03,.03,chrome,6);
+  }
+  for(let i=0;i<16;i++){
+    const t=i*tau/16, cs=Math.cos(t), sn=Math.sin(t);
+    base.box([.76*cs,.76*sn,-.82],[.07,.06,.36],dark,[cs,sn,0],[-sn,cs,0]);
+  }
+  for(const s of [-1,1]){
+    base.beveledBox([0,s*.76,-.83],[.4,.03,.3],.008,shell);
+    for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) base.cylinder([a*.16,s*.78,-.83+b*.11],[0,s,0],.02,.025,chrome,6);
+    for(let i=0;i<4;i++) base.box([0,s*.775,-.9+i*.045],[.26,.012,.02],dark);
+  }
+  stage=2;
+  // Column hatches: maintenance panel, bolts, handle, vent slots and warning decal on both Y faces.
+  for(const s of [-1,1]){
+    const y=.27+s*1.245, z=-1.62;
+    base.beveledBox([0,y+s*.012,z],[.62,.03,.5],.01,grey);
+    for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) base.cylinder([a*.26,y+s*.033,z+b*.2],[0,s,0],.02,.03,chrome,6);
+    base.rod([-.14,y+s*.05,z+.02],[.14,y+s*.05,z+.02],.015,chrome);
+    base.box([0,y+s*.034,z+.14],[.4,.02,.1],dark);
+    base.box([0,y+s*.046,z+.14],[.34,.012,.05],'EmissiveOff'); // status light: recoloured by the plugin
+    for(let i=0;i<4;i++) base.box([0,y+s*.03,z-.1-i*.035],[.36,.012,.014],dark);
+  }
+  // Buttress gussets under the outer support plates, saddle brackets tying the stator to the support blocks.
+  for(const x of [-1,1]){
+    stage=0;
+    base.hull([[x*1.0,-.905],[x*2.0,-.905],[x*1.45,-1.55],[x*1.1,-1.55]],.04,.92,dark);
+    base.beveledBox([x*.86,0,-.84],[.18,.56,.3],.025,dark);
+    stage=2;
+    const ux=-x*.55, uz=-.635, un=Math.hypot(ux,uz), u=[ux/un,0,uz/un];
+    const out=[x*.635/un,0,-.55/un], mid=[x*1.725,.48,-1.2325], at=(k,d)=>add(add(mid,mul(u,k)),mul(out,d));
+    for(const dy of [-.28,0,.28]) base.box(add(at(-.12,.012),[0,dy,0]),[.38,.1,.016],dark,u,[0,1,0]);
+    for(const dy of [-.33,.33]) base.cylinder(add(at(.18,.03),[0,dy,0]),out,.03,.028,chrome,6);
+    for(const dy of [-.18,.18]) base.cylinder([x*.85,dy,-.675],up,.02,.03,chrome,6);
+  }
+  // Rim guard bumpers around the lower dark ring.
+  for(let i=0;i<8;i++){
+    const a=i*tau/8+tau/16;
+    base.cylinder([1.3*Math.cos(a),.27+1.3*Math.sin(a),-1.15],up,.1,.05,yellow,8);
+  }
+  for(const x of [-1,1]){
+    // Housing service panels, vents, bolts and warning decals.
+    base.beveledBox([x*1.65,1.105,-.42],[.62,.03,.42],.01,grey);
+    for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) base.cylinder([x*1.65+a*.26,1.125,-.42+b*.16],[0,1,0],.02,.028,chrome,6);
+    for(let i=0;i<4;i++) base.box([x*1.65,1.122,-.5+i*.05],[.4,.012,.02],dark);
+    base.box([x*1.65,-.037,-.42],[.56,.026,.34],dark);
   }
   stage=3;
   // The face UVs map the stock Terminal texture to the entire display.
@@ -150,21 +218,54 @@ function transmitter(base, optics) {
   optics.beveledBox([0,.7,1.8],[.9,1.37,.32],.042,dark);
   optics.beveledBox([0,.69,2.04],[1.12,1.46,.17],.035,shell);
   optics.box([0,-.055,1.89],[.17,.055,.10],cyan);
+  // Rear circular cover: hub, hazard ring, cooling vents, bolted maintenance panels.
+  {
+    const rear = a => [0,-a,.63];
+    optics.cylinder(rear(-2.168),barrel,.036,.26,chrome,24);
+    optics.cylinder(rear(-2.176),barrel,.036,.17,dark,24);
+    for(let i=0;i<12;i++){
+      const t=i*tau/12;
+      optics.cylinder([.215*Math.cos(t),2.19,.63+.215*Math.sin(t)],barrel,.03,.018,chrome,6);
+    }
+    for(let i=0;i<8;i++){
+      const t=i*tau/8, cs=Math.cos(t), sn=Math.sin(t), u=[cs,0,sn], v=[-sn,0,cs], o=[.45*cs,2.162,.63+.45*sn];
+      optics.box(o,[.3,.2,.024],grey,u,v);
+      for(const k of [-1.5,-.5,.5,1.5]) optics.box(add(o,[...mul(v,k*.04)]).map((q,j)=>j===1?2.172:q),[.24,.02,.03],dark,u,v);
+    }
+    for(let i=0;i<8;i++){
+      const t=i*tau/8+tau/16, cs=Math.cos(t), sn=Math.sin(t), u=[cs,0,sn], v=[-sn,0,cs], o=[.68*cs,2.166,.63+.68*sn];
+      optics.box(o,[.17,.22,.032],i%2?dark:grey,u,v);
+      for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) optics.cylinder([o[0]+u[0]*a*.065+v[0]*b*.09,2.185,o[2]+u[2]*a*.065+v[2]*b*.09],barrel,.03,.017,chrome,6);
+    }
+  }
+  for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) optics.cylinder([a*.5,.69+b*.6,2.13],up,.03,.03,chrome,6);
   for(const x of [-1,1]){
     stage=2;
     optics.cylinder([x*1.03,.86,.27],barrel,1.68,.37,shell);
     optics.cylinder([x*1.03,.002,.27],barrel,.085,.29,grey);
-    optics.cylinder([x*1.03,-.05,.27],barrel,.035,.09,'EmissiveGreen',16);
+    optics.cylinder([x*1.03,-.05,.27],barrel,.035,.09,'EmissiveOff',16);
     stage=1;
     const axis=[x,0,0], u=[0,1,0], joint=[x*1.26,0,.63];
     optics.profile(joint,axis,[[-.125,0],[-.125,.38],[-.092,.44],[.056,.44],[.097,.41],[.097,.35]],grey,32,0,tau,u);
     optics.profile(joint,axis,[[.097,.35],[.118,.332],[.118,.272],[.071,.254]],chrome,32,0,tau,u);
     optics.cylinder(add(joint,mul(axis,.073)),axis,.05,.251,dark,28,u);
     optics.cylinder(add(joint,mul(axis,.104)),axis,.037,.14,chrome,12,u);
+    // Protective rubber boot around the joint and an exposed ball-bearing ring.
+    optics.profile(joint,axis,[[-.07,.44],[-.07,.468],[-.02,.482],[.03,.468],[.03,.44]],rubber,32,0,tau,u);
+    for(let i=0;i<12;i++){
+      const a=i*tau/12;
+      optics.cylinder(add(joint,add(mul(axis,.12),[0,.3*Math.cos(a),.3*Math.sin(a)])),axis,.03,.02,dark,6,u);
+    }
     for(let i=0;i<8;i++){
       const a=i*tau/8;
       optics.cylinder([x*1.36,.372*Math.cos(a),.63+.372*Math.sin(a)],axis,.035,.034,dark,6,u);
     }
+    stage=2;
+    // Side housing service panel with bolts and vents.
+    optics.beveledBox([x*1.405,.86,.27],[.03,.8,.42],.01,grey);
+    for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) optics.cylinder([x*1.425,.86+a*.34,.27+b*.16],axis,.02,.026,chrome,6,u);
+    for(let i=0;i<4;i++) optics.box([x*1.42,.86,.17+i*.045],[.012,.5,.02],dark);
+    stage=1;
     optics.beveledBox([x*.79,.28,1.38],[.13,.51,.32],.023,grey);
     stage=2;
     for(let i=0;i<3;i++){
@@ -251,9 +352,58 @@ base.cylinder([0,0,.085],up,.21,.76,grey);
 base.cylinder([0,0,.185],up,.070,.71,chrome);
 yoke.beveledBox([0,0,-2.49],[3.18,.54,.17],.038,dark);
 for(const side of [-1,1]){
-  yoke.beveledBox([side*1.535,0,-1.23],[.17,.54,2.54],.035,shell);
+  const X=(a,b)=>[side*a,side*b].sort((m,n)=>m-n);
+  // Tapered main arm plate: wide foot, narrow neck at the pitch hub.
+  stage=0;
+  yoke.hull([[-.44,-2.41],[.44,-2.41],[.34,-1.7],[.27,-.9],[.22,.3],[-.22,.3],[-.27,-.9],[-.34,-1.7]],...X(1.45,1.62),shell,'x');
+  yoke.hull([[1.5,-2.42],[1.88,-2.42],[1.88,-2.2],[1.64,-1.68],[1.5,-1.68]].map(([x,z])=>[side*x,z]),-.30,.30,dark);
   yoke.cylinder([side*1.56,0,0],[side,0,0],.22,.291,grey,32,[0,1,0]);
   yoke.cylinder([side*1.426,0,0],[side,0,0],.15,.117,chrome,24,[0,1,0]);
+  stage=2;
+  // Raised armour spine with side ribs.
+  yoke.hull([[-.18,-2.1],[.18,-2.1],[.21,-1.5],[.17,-.85],[-.17,-.85],[-.21,-1.5]],...X(1.6,1.72),grey,'x');
+  for(const y of [-1,1]) yoke.hull([[y*.3-.03,-2.3],[y*.3+.03,-2.3],[y*.3+.03,-1.2],[y*.3-.03,-1.2]],...X(1.6,1.7),dark,'x');
+  for(const z of [-2.0,-1.7,-1.4,-1.1]) yoke.box([side*1.72,0,z],[.014,.3,.06],dark);
+  for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) yoke.cylinder([side*1.73,a*.12,-1.47+b*.5],[side,0,0],.025,.03,chrome,6,[0,1,0]);
+  // Pitch-drive pod: cylindrical motor with end cap, neck to the hub and cooling fins.
+  yoke.box([side*1.66,0,-.36],[.24,.2,.3],dark);
+  yoke.cylinder([side*1.8,0,-.62],[side,0,0],.34,.19,shell,28,[0,1,0]);
+  yoke.cylinder([side*1.98,0,-.62],[side,0,0],.05,.15,chrome,24,[0,1,0]);
+  for(let i=0;i<5;i++) yoke.cylinder([side*(1.68+i*.065),0,-.62],[side,0,0],.025,.2,dark,24,[0,1,0]);
+  // Hub boss with bolt ring and cap.
+  yoke.cylinder([side*1.7,0,0],[side,0,0],.08,.35,dark,32,[0,1,0]);
+  yoke.cylinder([side*1.73,0,0],[side,0,0],.04,.22,chrome,24,[0,1,0]);
+  for(let i=0;i<10;i++){const t=i*tau/10; yoke.cylinder([side*1.75,.29*Math.cos(t),.29*Math.sin(t)],[side,0,0],.03,.028,chrome,6,[0,1,0]);}
+  yoke.cylinder([side*1.45,0,0],[side,0,0],.06,.2,rubber,24,[0,1,0]);
+}
+stage=0;
+yoke.cylinder([0,0,-2.99],up,.52,.66,shell);
+yoke.cylinder([0,0,-3.22],up,.06,.7,chrome);
+yoke.cylinder([0,0,-3.265],up,.03,.69,dark);
+stage=2;
+for(let i=0;i<16;i++){
+  const t=i*tau/16, cs=Math.cos(t), sn=Math.sin(t);
+  yoke.box([.675*cs,.675*sn,-2.93],[.04,.07,.34],grey,[cs,sn,0],[-sn,cs,0]);
+}
+for(let i=0;i<12;i++){
+  const t=i*tau/12+tau/24;
+  yoke.cylinder([.62*Math.cos(t),.62*Math.sin(t),-3.2],up,.04,.03,chrome,6);
+}
+for(const s of [-1,1]){
+  yoke.beveledBox([0,s*.68,-2.99],[.42,.03,.3],.008,grey);
+  for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) yoke.cylinder([a*.18,s*.70,-2.99+b*.11],[0,s,0],.02,.025,chrome,6);
+  for(let i=0;i<4;i++) yoke.box([0,s*.695,-3.06+i*.045],[.3,.012,.02],dark);
+}
+stage=2;
+yoke.beveledBox([0,0,-2.3325],[2.0,.5,.165],.03,shell);
+yoke.beveledBox([0,0,-2.255],[1.7,.4,.012],.004,dark);
+for(let i=-4;i<=4;i++) yoke.box([i*.17,0,-2.25],[.1,.3,.012],i%2?dark:chrome);
+for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) yoke.cylinder([a*.93,b*.19,-2.248],up,.02,.03,chrome,6);
+for(const x of [-1,1]){
+  yoke.beveledBox([x*1.33,0,-2.185],[.26,.5,.46],.03,dark);
+  yoke.beveledBox([x*1.33,0,-1.93],[.24,.5,.04],.01,grey);
+  yoke.rod([x*1.0,0,-2.3325],[x*1.215,0,-2.3325],.06,rubber);
+  for(const z of [-2.05,-2.31]) yoke.cylinder([x*1.33,.255,z],[0,1,0],.02,.03,chrome,6);
 }
 const move=(face,offset)=>({...face,points:face.points.map(point=>add(point,offset))});
 const whole=[...base.faces,...optic.faces.map(face=>move(face,sub(raised,pivot))),...yoke.faces.map(face=>move(face,raised))];

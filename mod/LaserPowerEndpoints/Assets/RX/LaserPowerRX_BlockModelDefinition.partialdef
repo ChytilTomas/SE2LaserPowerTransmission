@@ -147,6 +147,16 @@
                   }
                 },
                 {
+                  "Key": "9e728a55-410a-5b63-8455-af8b5c821907",
+                  "Value": {
+                    "MeshPart": "Fracture_01_S0-EmissiveOff",
+                    "ShowPart": true,
+                    "SetMaterial": null,
+                    "ResetToSkinMaterial": false,
+                    "ApplyOnlyWhenDamaged": false
+                  }
+                },
+                {
                   "Key": "41e2b2c1-6bec-5ff3-8faa-32699fde18ed",
                   "Value": {
                     "MeshPart": "Fracture_01_S1-PaintedMetalDarker",
@@ -260,6 +270,16 @@
                   "Key": "8b71e368-f67e-5065-8107-0c7f4e436d03",
                   "Value": {
                     "MeshPart": "Fracture_02_S0-PaintedMetalGrey",
+                    "ShowPart": true,
+                    "SetMaterial": null,
+                    "ResetToSkinMaterial": false,
+                    "ApplyOnlyWhenDamaged": false
+                  }
+                },
+                {
+                  "Key": "62f2dedd-b295-5bf4-8672-4d20f9f96bec",
+                  "Value": {
+                    "MeshPart": "Fracture_02_S0-EmissiveOff",
                     "ShowPart": true,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
@@ -428,6 +448,16 @@
                   }
                 },
                 {
+                  "Key": "701a4aa2-84b6-52c1-82e7-3381da6e3578",
+                  "Value": {
+                    "MeshPart": "Fracture_01_S0-EmissiveOff",
+                    "ShowPart": true,
+                    "SetMaterial": null,
+                    "ResetToSkinMaterial": false,
+                    "ApplyOnlyWhenDamaged": false
+                  }
+                },
+                {
                   "Key": "69b797f6-ff68-590b-8262-40470fff84e3",
                   "Value": {
                     "MeshPart": "Fracture_01_S1-PaintedMetalDarker",
@@ -541,6 +571,16 @@
                   "Key": "e693d7cd-ffb6-5c4c-8352-b138450747b6",
                   "Value": {
                     "MeshPart": "Fracture_02_S0-PaintedMetalGrey",
+                    "ShowPart": true,
+                    "SetMaterial": null,
+                    "ResetToSkinMaterial": false,
+                    "ApplyOnlyWhenDamaged": false
+                  }
+                },
+                {
+                  "Key": "da6b6005-00cc-5e68-8317-684668daf3d5",
+                  "Value": {
+                    "MeshPart": "Fracture_02_S0-EmissiveOff",
                     "ShowPart": true,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,
@@ -709,6 +749,16 @@
                   }
                 },
                 {
+                  "Key": "d1e7911c-6f34-5bb3-8c66-86bf1c46ebc2",
+                  "Value": {
+                    "MeshPart": "Fracture_01_S0-EmissiveOff",
+                    "ShowPart": true,
+                    "SetMaterial": null,
+                    "ResetToSkinMaterial": false,
+                    "ApplyOnlyWhenDamaged": false
+                  }
+                },
+                {
                   "Key": "caccfa9f-6318-5397-8b6b-91da80ce004c",
                   "Value": {
                     "MeshPart": "Fracture_01_S1-PaintedMetalDarker",
@@ -822,6 +872,16 @@
                   "Key": "9e9e90c9-a505-5d21-86a6-8616ee8dc415",
                   "Value": {
                     "MeshPart": "Fracture_02_S0-PaintedMetalGrey",
+                    "ShowPart": true,
+                    "SetMaterial": null,
+                    "ResetToSkinMaterial": false,
+                    "ApplyOnlyWhenDamaged": false
+                  }
+                },
+                {
+                  "Key": "c0b10659-bc40-569c-8b18-5fd4764dcd71",
+                  "Value": {
+                    "MeshPart": "Fracture_02_S0-EmissiveOff",
                     "ShowPart": true,
                     "SetMaterial": null,
                     "ResetToSkinMaterial": false,

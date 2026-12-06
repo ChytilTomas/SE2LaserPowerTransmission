@@ -27,6 +27,10 @@
         "MaterialReference": "d74fe97a-dbf1-4b0f-8e1b-90f6fa3b1b27"
       },
       {
+        "MaterialName": "EmissiveOff",
+        "MaterialReference": "d2648963-ef2b-442d-af7b-ee3d79dad677"
+      },
+      {
         "MaterialName": "Terminal",
         "MaterialReference": "60363146-c219-42d4-ba67-eceb934647ce"
       }
@@ -41,6 +45,7 @@
           "Chrome",
           "PaintedMetalGrey",
           "PaintedMetalYellow",
+          "EmissiveOff",
           "Terminal"
         ],
         "Transformations": {

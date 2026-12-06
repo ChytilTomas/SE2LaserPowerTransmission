@@ -27,8 +27,8 @@
         "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
       },
       {
-        "MaterialName": "EmissiveGreen",
-        "MaterialReference": "78f2cbaa-112e-4068-99e7-c146d4da58f2"
+        "MaterialName": "EmissiveOff",
+        "MaterialReference": "d2648963-ef2b-442d-af7b-ee3d79dad677"
       },
       {
         "MaterialName": "Rubber",
@@ -45,7 +45,7 @@
           "Chrome",
           "LaserPowerCyanLens",
           "PaintedMetalGrey",
-          "EmissiveGreen",
+          "EmissiveOff",
           "Rubber"
         ],
         "Transformations": {
@@ -66,7 +66,7 @@
     "SnapToGrid": false,
     "SuggestedModelSize": null,
     "CollisionShapesAsset": {
-      "AssetReference": "{G}b42c94da-f779-599f-af9b-9cf366e1ce4f",
+      "AssetReference": null,
       "GroupsByFracture": [],
       "GeneratePreciseCollider": true
     }
