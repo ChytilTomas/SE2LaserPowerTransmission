@@ -8,7 +8,83 @@
   ],
   "extensions": {
     "MSFT_collision_primitives": {
-      "colliders": []
+      "colliders": [
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "box": {
+            "size": [
+              2.73,
+              0.601,
+              2.501
+            ]
+          }
+        },
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "box": {
+            "size": [
+              2.8,
+              1.051,
+              2.65
+            ]
+          }
+        },
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "box": {
+            "size": [
+              2.8,
+              1.1,
+              2.637
+            ]
+          }
+        },
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "box": {
+            "size": [
+              2.326,
+              1,
+              2.316
+            ]
+          }
+        },
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "box": {
+            "size": [
+              2.24,
+              1.04,
+              2.24
+            ]
+          }
+        }
+      ]
     },
     "MSFT_rigid_bodies": {
       "physicsMaterials": [
@@ -23,8 +99,100 @@
   "scene": 0,
   "scenes": [
     {
-      "nodes": []
+      "nodes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
     }
   ],
-  "nodes": []
+  "nodes": [
+    {
+      "name": "Optics_0",
+      "extensions": {
+        "MSFT_rigid_bodies": {
+          "rigidBody": {
+            "inverseMass": 1
+          },
+          "collider": 0,
+          "physicsMaterial": 0
+        }
+      },
+      "translation": [
+        0,
+        -2.0005,
+        -0.1515
+      ]
+    },
+    {
+      "name": "Optics_1",
+      "extensions": {
+        "MSFT_rigid_bodies": {
+          "rigidBody": {
+            "inverseMass": 1
+          },
+          "collider": 1,
+          "physicsMaterial": 0
+        }
+      },
+      "translation": [
+        0,
+        -1.1745,
+        -0.205
+      ]
+    },
+    {
+      "name": "Optics_2",
+      "extensions": {
+        "MSFT_rigid_bodies": {
+          "rigidBody": {
+            "inverseMass": 1
+          },
+          "collider": 2,
+          "physicsMaterial": 0
+        }
+      },
+      "translation": [
+        0,
+        -0.1,
+        -0.1765
+      ]
+    },
+    {
+      "name": "Optics_3",
+      "extensions": {
+        "MSFT_rigid_bodies": {
+          "rigidBody": {
+            "inverseMass": 1
+          },
+          "collider": 3,
+          "physicsMaterial": 0
+        }
+      },
+      "translation": [
+        0,
+        0.95,
+        0
+      ]
+    },
+    {
+      "name": "Optics_4",
+      "extensions": {
+        "MSFT_rigid_bodies": {
+          "rigidBody": {
+            "inverseMass": 1
+          },
+          "collider": 4,
+          "physicsMaterial": 0
+        }
+      },
+      "translation": [
+        0,
+        1.97,
+        0
+      ]
+    }
+  ]
 }
