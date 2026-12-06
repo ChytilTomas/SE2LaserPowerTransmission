@@ -32,8 +32,8 @@ internal static class LensGlow
     internal readonly record struct Frame(Vector3D Centre, Vector3D Forward, Vector3D Right, Vector3D Up, float Level);
     private static readonly List<Frame> Frames = new();
 
-    // DIAGNOSTIC (temporary): isolates rendering from occlusion at the verified beam origin.
-    internal const bool Diagnostic = true;
+    // Diagnostic switch (off): logging and test discs that isolated the invisibility cause (see STATUS 2026-12-06).
+    internal static readonly bool Diagnostic = false;
     private static readonly Dictionary<string, long> LastLog = new();
 
     internal static void Diag(string key, string message)
@@ -70,7 +70,7 @@ internal static class LensGlow
         }
     }
 
-    // Central lens: camera-facing soft sphere (radial gradient quads, white-hot core, cyan halo) with a few
+    // Central lens: camera-facing soft sphere (double-sided radial gradient quads, white-hot core, cyan halo) with a few
     // streaks converging on it across the lens face. Level follows LaserBeam.GlowLevel: grows during the power-up,
     // peaks at ignition, then settles to a smaller steady glow; shutdown decay shrinks and fades it.
     private const double MaxRadius = 0.15;      // diameter ~30% of the 1.0 m central lens
@@ -107,8 +107,12 @@ internal static class LensGlow
             float level = Math.Clamp(f.Level, 0f, 1f);
             float size = level <= 0.85f ? 0.1f + 0.8f * level / 0.85f : 0.9f + 0.1f * (level - 0.85f) / 0.15f;
             float alpha = Math.Clamp(level * 1.3f, 0f, 1f);
+            // Round 3 evidence: discs on the lens plane vanished with viewing angle (cut by the lens surface in depth) and
+            // single-winding discs vanished/changed opacity (culling). So: double-sided, centred one radius out along the
+            // lens axis, which keeps the camera-facing disc clear of the lens plane from any angle and inside the barrel lip.
+            double radius = MaxRadius * size;
             if (!Diagnostic)
-                DrawDisc(ui, f.Centre + f.Forward * 0.02, camForward, MaxRadius * size, alpha);
+                DrawDisc(ui, f.Centre + f.Forward * radius, camForward, radius, alpha, doubleSided: true);
 
             // Converging streaks on the lens face (radius 0.46 -> 0.06), brighter while charging.
             for (int i = 0; i < 12; i++)
