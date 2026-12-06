@@ -369,8 +369,8 @@ internal static class FundedLink
         if (Electricity() is not { } electricity)
             return null;
         decimal metres = Balance.Clamp(double.IsFinite(distance) ? (decimal)distance : Balance.MinDistanceM);
-        return Shortfall("transmitter", tx, Balance.TxActiveRaw(metres), electricity) ??
-               Shortfall("receiver", rx, Balance.RxActiveRaw, electricity);
+        return Shortfall("TX", tx, Balance.TxActiveRaw(metres), electricity) ??
+               Shortfall("RX", rx, Balance.RxActiveRaw, electricity);
     }
 
     private static string? Shortfall(string role, PowerableBlockComponent block, long need, StringId electricity)
@@ -381,7 +381,7 @@ internal static class FundedLink
         long own = Ends.TryGetValue(block.Entity, out var end) ? end.Op.Demand : 0;
         long spare = stats.AvailableResources.RawValue - stats.ConsumedResources.RawValue + own;
         return spare >= need ? null
-            : $"Not enough power: the {role} network has {Units.Power(Math.Max(0, spare))} free, operating power needs {Units.Power(need)}";
+            : $"{role} power: {Units.Power(Math.Max(0, spare))} free, needs {Units.Power(need)}";
     }
 
     /// <summary>Null when both endpoints run. Otherwise why the link cannot (yet) transmit, for the waiting status.</summary>

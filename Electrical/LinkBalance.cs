@@ -178,8 +178,8 @@ internal sealed class OperatingPower(LinkBalance balance)
     public string? Diagnostic => State switch
     {
         OpState.Off => null,
-        OpState.Starting => Supplied ? "Operating power stabilising" : "Insufficient operating power",
-        OpState.Starved => Supplied ? "Operating power restored, recovering" : "Insufficient operating power, shut down",
+        OpState.Starting => Supplied ? "Power settling" : "No power",
+        OpState.Starved => Supplied ? "Recovering" : "No power, shut down",
         _ => null,
     };
 }

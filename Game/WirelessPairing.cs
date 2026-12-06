@@ -320,7 +320,7 @@ internal static class WirelessPairing
             if (request.Receiver is { } receiver)
             {
                 if (!owned)
-                    error = "Only the endpoint owner can change pairing";
+                    error = "Owner only";
                 else if (receiver == Guid.Empty)
                 {
                     if (peer != Guid.Empty)
@@ -350,14 +350,14 @@ internal static class WirelessPairing
                     }
                 }
                 else
-                    error = "Receiver unavailable or already paired";
+                    error = "Receiver unavailable";
                 peer = Peer(block);
             }
 #if DIRECTIONAL_POWER
             if (request.Settings is { } wanted)
             {
                 if (!owned || !transmitter)
-                    error = "Only the transmitter owner can change its settings";
+                    error = "Owner only";
                 else
                     FundedLink.StateOf(block).Settings = wanted.Normalize(FundedLink.Balance);
             }
@@ -835,21 +835,55 @@ internal static class WirelessPairing
         static long Supplied(InfoState i) => (i.Transmitter ? i.Power.TxSupplied : i.Power.RxSupplied) ? Required(i) : 0;
         static Val Plain(string text) => new(text);
         static string Short(string text) => text.Length <= 28 ? text : text[..27] + "…";
+        // The plugin's reasons are long sentences (they go to the log); the terminal shows a few words.
+        static string Brief(string reason)
+        {
+            string r = reason.ToLowerInvariant();
+            return r switch
+            {
+                _ when r.Contains("simulation paused") => "Paused",
+                _ when r.Contains("tx switched off") => "TX off",
+                _ when r.Contains("rx switched off") => "RX off",
+                _ when r.Contains("incomplete or damaged") => "Damaged",
+                _ when r.Contains("static grids") => "Grid not static",
+                _ when r.Contains("require survival") => "Not Survival",
+                _ when r.Contains("owner") => "Owner mismatch",
+                _ when r.Contains("share one electrical network") => "Same network",
+                _ when r.Contains("at least 3 m") => "Too close",
+                _ when r.Contains("within") && r.Contains("optical path") => "Out of range",
+                _ when r.Contains("attached to grid") => "TX grid attached",
+                _ when r.Contains("tx operating power lost") => "TX power lost",
+                _ when r.Contains("rx operating power lost") => "RX power lost",
+                _ when r.Contains("tx operating power") => "TX needs power",
+                _ when r.Contains("rx operating power") => "RX needs power",
+                _ when r.Contains("operating power") => "Needs power",
+                _ when r.Contains("aligning") => "Aligning",
+                _ when r.Contains("obstructed") => "Path blocked",
+                _ when r.Contains("line-of-sight query") => "No path data",
+                _ when r.Contains("faulted") => "Fault, toggle TX",
+                _ when r.Contains("retiring") => "Stopping",
+                _ when r.Contains("conveyor") => "No conveyor",
+                _ when r.Contains("optical centres overlap") => "Too close",
+                _ when r.Contains("watchdog") => "Safety unavailable",
+                _ => reason
+            };
+        }
 
         Group("LINK", Role.Both);
         Row("Status", i =>
         {
-            string c = i.Link.Connection;
+            string c = Brief(i.Link.Connection);
             if (c == "Connected") return new("● Connected", Green);
             if (!i.Paired) return new("○ Unpaired", Muted);
-            if (c is "Paired" or "Starting" or "Paused" || c.Contains("wait", StringComparison.OrdinalIgnoreCase) || c.Contains("align", StringComparison.OrdinalIgnoreCase))
+            if (c is "TX off" or "RX off") return new("○ " + c, Muted);
+            if (c is "Paired" or "Starting" or "Paused" or "Aligning" or "Stopping" or "Needs power" or "TX needs power" or "RX needs power")
                 return new("● " + Short(c), Amber);
             return new("✗ " + Short(c), Red);
         });
         Row("To", i => i.Paired ? Plain(Short(i.Partner)) : new("None", Muted), Role.Tx);
         Row("From", i => i.Paired ? Plain(Short(i.Partner)) : new("None", Muted), Role.Rx);
         Row("Range", i => double.IsFinite(i.Link.Distance) ? Plain(Units.Distance((decimal)i.Link.Distance)) : new("-", Muted));
-        Row("Aim", i => i.Link.Alignment == "Aligned" ? new("✓ Aligned", Green) : i.Link.Alignment == "Unavailable" ? new("-", Muted) : new("… " + Short(i.Link.Alignment), Amber));
+        Row("Aim", i => i.Link.Alignment == "Aligned" ? new("✓ Aligned", Green) : i.Link.Alignment == "Unavailable" ? new("-", Muted) : new("… " + Short(Brief(i.Link.Alignment)), Amber));
         Row("Path", i => i.Link.Path switch
         {
             "Clear" => new("✓ Clear", Green), "Blocked" => new("✗ Blocked", Red), _ => new("-", Muted)
@@ -896,14 +930,14 @@ internal static class WirelessPairing
         {
             var found = new List<string>();
             if (Own(i) is OpState.Starting or OpState.Starved && (i.Transmitter ? i.Power.TxDiagnostic : i.Power.RxDiagnostic) is { } own)
-                found.Add($"This {(i.Transmitter ? "TX" : "RX")}: {own}");
+                found.Add($"{(i.Transmitter ? "TX" : "RX")}: {own}");
             if ((i.Transmitter ? i.Power.RxDiagnostic : i.Power.TxDiagnostic) is { } other &&
                 (i.Transmitter ? i.Power.RxOp : i.Power.TxOp) is OpState.Starting or OpState.Starved)
                 found.Add($"{(i.Transmitter ? "RX" : "TX")}: {other}");
             if (i.Transmitter && i.Power.Limiting)
-                found.Add("Battery below minimum");
-            if (i.Power.Fault is { } fault)
-                found.Add($"Fault: {fault}");
+                found.Add("Battery low");
+            if (i.Power.Fault is not null)
+                found.Add("Link fault, toggle TX");
             return found.Count == 0 ? new("✓ OK", Green) : new("✗ " + string.Join("\n✗ ", found), Red);
         });
 

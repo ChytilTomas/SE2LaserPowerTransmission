@@ -91,7 +91,7 @@ internal static class BalancePure
             $"startup completes after the hold ({ready} ticks)");
         // No supply: never ready, diagnostic says why, demand stays at the active value (probe).
         var (starved, _) = Drive((_, _) => false, 2000);
-        Check.True(starved.State == OpState.Starting && !starved.Ready && starved.Diagnostic == "Insufficient operating power", "no supply: never starts");
+        Check.True(starved.State == OpState.Starting && !starved.Ready && starved.Diagnostic == "No power", "no supply: never starts");
         Check.Equal(B.TxActiveRaw(50_000), starved.Demand, "starting probe demands the active power");
 
         // Running endpoint: an outage shorter than the shutdown time is ridden through; a longer one shuts down once.
