@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Keen.Game2.Client.UI.Library.Controls.ContentControls;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Keen.Game2.Client.UI.TerminalScreen.ControlPanel;
@@ -604,7 +605,7 @@ internal static class WirelessPairing
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         timer.Tick += (_, _) => Refresh();
         commit.Tick += (_, _) => { commit.Stop(); SendSettings(); };
-        __instance.AttachedToVisualTree += (_, _) => { Refresh(); timer.Start(); };
+        __instance.AttachedToVisualTree += (_, _) => { Refresh(); timer.Start(); InjectInfoLate(__instance); };
         __instance.DetachedFromVisualTree += (_, _) => { timer.Stop(); commit.Stop(); panel.IsVisible = false; };
         pair.Click += (_, _) => { if (receivers.SelectedItem is Receiver choice) Send(choice.Id); };
         unpair.Click += (_, _) => Send(Guid.Empty);
@@ -696,10 +697,26 @@ internal static class WirelessPairing
     private enum Role { Both, Tx, Rx }
 
     // Information area: all read-only telemetry, in the native right-hand panel under the stock block status.
+    private static readonly ConditionalWeakTable<ControlPanelRightScreen, object> InfoAdded = new();
+
+    // The right panel is built once, possibly before the hook could see it: find it from the config screen and add the area then.
+    private static void InjectInfoLate(Control from)
+    {
+        if (from.GetVisualRoot() is not Visual root)
+            return;
+        foreach (var right in root.GetVisualDescendants().OfType<ControlPanelRightScreen>())
+            if (!InfoAdded.TryGetValue(right, out _))
+            {
+                Log.Write("Info panel: right panel found from the config screen (the constructor hook did not see it).");
+                AddInfo(right, true);
+            }
+    }
+
     private static void AddInfo(ControlPanelRightScreen __instance, bool loadXaml)
     {
-        if (!loadXaml)
+        if (!loadXaml || InfoAdded.TryGetValue(__instance, out _))
             return;
+        InfoAdded.Add(__instance, new object());
         if (__instance.GetLogicalDescendants().OfType<ScrollViewer>().FirstOrDefault(view => view.Content is ItemsControl) is not
             { Content: ItemsControl items } scroll)
         {
@@ -816,6 +833,11 @@ internal static class WirelessPairing
         timer.Tick += (_, _) => Refresh();
         __instance.AttachedToVisualTree += (_, _) => { Refresh(); timer.Start(); };
         __instance.DetachedFromVisualTree += (_, _) => { timer.Stop(); panel.IsVisible = false; };
+        if (__instance.GetVisualRoot() is not null)
+        {
+            Refresh();
+            timer.Start();
+        }
 
         void Refresh()
         {
