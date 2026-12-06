@@ -96,7 +96,7 @@ internal static class LensGlow
                     $"camForward={camForward} beamStart={(reference.HasValue ? reference.Value.ToString() : "none")} " +
                     $"deltaToBeamStart={(reference.HasValue ? (f.Centre - reference.Value).Length().ToString("F3") : "n/a")} source={(link is not null ? "active" : pend is not null ? "pending" : "none")}");
             foreach (var f in Frames)
-                DrawDiagnostic(ui, f.Centre, camForward);
+                DrawDiagnostic(ui, f.Centre, camForward, f.Forward);
         }
         double time = Environment.TickCount64 / 1000.0;
         foreach (var f in Frames)
@@ -129,19 +129,20 @@ internal static class LensGlow
 
     // Three independent primitives at the beam origin: white DrawLine cross (the beam's primitive), a cyan depth-tested
     // disc, and an orange disc drawn both in front of and behind opaque geometry. Discs are double-sided.
-    private static void DrawDiagnostic(UI3DSessionComponent ui, Vector3D centre, Vector3D camForward)
+    private static void DrawDiagnostic(UI3DSessionComponent ui, Vector3D centre, Vector3D camForward, Vector3D lensForward)
     {
-        // Round 1 showed opaque double-sided quads, DrawLine and depth all render at the beam origin. The intended sphere
-        // differs in three ways: single winding, per-vertex alpha gradient, small radius. Four 0.12 m discs isolate them:
-        //   top-left  = intended (gradient, single winding)      top-right  = gradient, double-sided
-        //   bottom-left = flat opaque, single winding            bottom-right = flat alpha 0.4, double-sided
+        // Round 2: all four discs were visible but vanished and returned with viewing angle. A camera-facing disc centred
+        // on the lens plane is cut by the lens surface when seen obliquely. Test: top row stays on the lens plane (as
+        // before); bottom row sits 0.15 m out along the lens axis, clear of the surface but inside the barrel lip (~0.16 m).
+        // Left = gradient single winding (intended), right = gradient double-sided. Same 0.12 m radius.
         var right = Vector3D.Normalize(Vector3D.Cross(camForward, Math.Abs(camForward.Z) > 0.95 ? new Vector3D(1, 0, 0) : new Vector3D(0, 0, 1)));
         var up = Vector3D.Cross(right, camForward);
-        var c = centre - camForward * 0.05;
-        DrawDisc(ui, c - right * 0.3 + up * 0.3, camForward, 0.12, 1f, doubleSided: false, flat: false);
-        DrawDisc(ui, c + right * 0.3 + up * 0.3, camForward, 0.12, 1f, doubleSided: true, flat: false);
-        DrawDisc(ui, c - right * 0.3 - up * 0.3, camForward, 0.12, 1f, doubleSided: false, flat: true);
-        DrawDisc(ui, c + right * 0.3 - up * 0.3, camForward, 0.12, 0.4f, doubleSided: true, flat: true);
+        var onPlane = centre - camForward * 0.05;
+        var clear = centre + lensForward * 0.15;
+        DrawDisc(ui, onPlane - right * 0.3 + up * 0.3, camForward, 0.12, 1f, doubleSided: false, flat: false);
+        DrawDisc(ui, onPlane + right * 0.3 + up * 0.3, camForward, 0.12, 1f, doubleSided: true, flat: false);
+        DrawDisc(ui, clear - right * 0.3 - up * 0.3, camForward, 0.12, 1f, doubleSided: false, flat: false);
+        DrawDisc(ui, clear + right * 0.3 - up * 0.3, camForward, 0.12, 1f, doubleSided: true, flat: false);
     }
 
     private static ColorSRGB Gradient(double f, float alpha)
