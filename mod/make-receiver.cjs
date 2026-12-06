@@ -40,13 +40,14 @@ function mesh() {
   const faces = [], solids = [];
   const solid = fn => (...args) => { const start=faces.length; fn(...args); solids.push(faces.slice(start)); };
   const emit = (points, material, normals) => faces.push({points, material, normals, stage});
-  const beveledBox = solid(function beveledBox([x,y,z], [width,depth,height], bevel, material) {
+  const beveledBox = solid(function beveledBox([x,y,z], [width,depth,height], bevel, material, U=xAxis, V=[0,1,0]) {
+    const W=cross(U,V);
     const w=width/2, d=depth/2, h=height/2;
     const tiers = [[-h,bevel],[-h+bevel,0],[h-bevel,0],[h,bevel]]
       .map(([level,inset])=>{
         const a=w-inset, b=d-inset, c=Math.max(.001,bevel-inset);
         return [[a,b-c],[a-c,b],[-a+c,b],[-a,b-c],[-a,-b+c],[-a+c,-b],[a-c,-b],[a,-b+c]]
-          .map(([u,v])=>[x+u,y+v,z+level]);
+          .map(([a2,b2])=>add([x,y,z],add(mul(U,a2),add(mul(V,b2),mul(W,level)))));
       });
     emit([...tiers[0]].reverse(),material);
     for(let i=1;i<tiers.length;i++) {
@@ -124,6 +125,17 @@ function mesh() {
   return {faces,solids,box,beveledBox,profile,cylinder,rod,prism,hull,bevelHull};
 }
 
+// Recessed graphite panel: raised grey frame (layer 1) around a dark inset panel 35 mm below it, with louvres.
+// u is the outward normal, v the horizontal tangent; the panel is vertical (world up).
+function recessed(m,c,u,v,w,h,louvres=0){
+  const bar=.05, thick=.12, inset=.035;
+  const at=(du,dv,dz)=>add(c,add(mul(u,du),add(mul(v,dv),mul(up,dz))));
+  for(const z of [-1,1]) m.beveledBox(at(0,0,z*(h/2-bar/2)),[thick,w,bar],.01,grey,u,v);
+  for(const t of [-1,1]) m.beveledBox(at(0,t*(w/2-bar/2),0),[thick+.01,bar,h-2*bar+.02],.01,grey,u,v);
+  m.beveledBox(at(-inset/2,0,0),[thick-inset,w-2*bar+.02,h-2*bar+.02],.005,dark,u,v);
+  for(let i=0;i<louvres;i++) m.beveledBox(at(thick/2-inset,0,(i-(louvres-1)/2)*((h-2*bar-.08)/Math.max(1,louvres-1))),[.03,w-2*bar-.08,.022],.006,grey,u,v);
+}
+
 function receiver(base,optics) {
   base.profile([0,0,0],up,[[-1.25,0],[-1.25,1.68],[-1.2,1.83],[-1.172,1.853]],shell);
   base.profile([0,0,0],up,[[-1.172,1.853],[-1.157,1.835],[-1.121,1.835],[-1.108,1.848]],dark);
@@ -137,11 +149,12 @@ function receiver(base,optics) {
   base.cylinder([0,0,.42],up,1.5,.67,shell);
   // Recessed service panels (dark inset in a raised frame) and bolts on the wall.
   stage=2;
-  for(const deg of [50,90,130,230,270,310]){
+  // Layered wall armour: bevelled backing plate, recessed louvred graphite panel, corner bolts.
+  for(const deg of [45,75,105,135,225,255,285,315]){
     const a=deg*Math.PI/180, u=[Math.cos(a),Math.sin(a),0], v=cross(up,u), at=(r,z,y=0)=>add([r*u[0],r*u[1],z],mul(v,y));
-    base.box(at(1.7,-.75),[.06,.5,.24],dark,u,v);
-    for(const z of [-.75-.135,-.75+.135]) base.box(at(1.7,z),[.08,.56,.03],grey,u,v);
-    for(const y of [-.265,.265]) base.box(at(1.7,-.75,y),[.08,.03,.3],grey,u,v);
+    base.beveledBox(at(1.69,-.65),[.14,.84,.5],.03,shell,u,v);
+    recessed(base,at(1.755,-.65),u,v,.62,.34,4);
+    for(const y of [-.36,.36]) for(const z of [-.84,-.46]) base.cylinder(at(1.765,z,y),u,.03,.025,chrome,6);
   }
   for(let i=0;i<16;i++){
     const a=i*tau/16+tau/32;
@@ -153,8 +166,7 @@ function receiver(base,optics) {
   // Integrated side modules: vented face, bolts and the status-light strips on both Y faces.
   for(const x of [-1,1]){
     base.beveledBox([x*1.56,0,-.49],[.56,1.0,.58],.04,grey);
-    base.box([x*1.84,0,-.49],[.02,.7,.3],dark);
-    for(const z of [-.6,-.545,-.49,-.435,-.38]) base.box([x*1.85,0,z],[.014,.62,.03],chrome);
+    recessed(base,[x*1.84,0,-.49],[x,0,0],[0,1,0],.7,.44,5);
     for(const y of [-.42,.42]) for(const z of [-.7,-.28]) base.cylinder([x*1.845,y,z],[x,0,0],.025,.022,chrome,6,[0,1,0]);
     for(const s of [-1,1]){
       // Status light: recoloured by the plugin.
@@ -388,6 +400,14 @@ for(const side of [-1,1]){
   yoke.cylinder([side*2.575,0,0],[side,0,0],.05,.47,grey,40,[0,1,0]);
   yoke.cylinder([side*2.505,0,0],[side,0,0],.17,.12,chrome,24,[0,1,0]);
   stage=2;
+  // Foot flank: raised straps, recessed louvred graphite panel (both Y faces), web ribs.
+  for(const sy of [-1,1]){
+    const u=[0,sy,0], v=[1,0,0];
+    recessed(yoke,[side*2.25,sy*.4,-2.2],u,v,.9,.7,6);
+    yoke.beveledBox([side*1.62,sy*.4,-2.4],[.07,.08,.65],.015,grey,u,v);
+    for(const x of [1.15,1.35]) yoke.beveledBox([side*x,sy*.4,-2.55],[.07,.1,.45],.015,shell,u,v);
+  }
+  yoke.cylinder([side*2.74,0,0],[side,0,0],.02,.43,chrome,40,[0,1,0]);
   yoke.cylinder([side*2.665,0,0],[side,0,0],.025,.44,chrome,40,[0,1,0]);
   yoke.cylinder([side*2.835,0,0],[side,0,0],.05,.3,grey,32,[0,1,0]);
   yoke.cylinder([side*2.875,0,0],[side,0,0],.04,.12,chrome,24,[0,1,0]);
@@ -412,7 +432,7 @@ yoke.cylinder([0,0,-2.74],up,.17,.95,dark,48);
 yoke.cylinder([0,0,-3.0],up,.4,1.02,shell,48);
 yoke.cylinder([0,0,-3.12],up,.1,1.06,dark,48);
 stage=2;
-for(let i=0;i<12;i++){const t=i*tau/12; yoke.cylinder([1.03*Math.cos(t),1.03*Math.sin(t),-2.9],[Math.cos(t),Math.sin(t),0],.04,.025,chrome,6);}
+for(let i=0;i<12;i++){const t=i*tau/12, u=[Math.cos(t),Math.sin(t),0]; yoke.beveledBox([1.03*u[0],1.03*u[1],-2.95],[.1,.14,.2],.02,grey,u,cross(up,u));}
 stage=0;
 const move=(face,offset)=>({...face,points:face.points.map(point=>add(point,offset))});
 const whole=[...base.faces,...optic.faces.map(face=>move(face,sub(raised,pivot))),...yoke.faces.map(face=>move(face,raised))];
