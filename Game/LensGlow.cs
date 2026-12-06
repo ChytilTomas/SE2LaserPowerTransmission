@@ -107,7 +107,8 @@ internal static class LensGlow
             float level = Math.Clamp(f.Level, 0f, 1f);
             float size = level <= 0.85f ? 0.1f + 0.8f * level / 0.85f : 0.9f + 0.1f * (level - 0.85f) / 0.15f;
             float alpha = Math.Clamp(level * 1.3f, 0f, 1f);
-            DrawDisc(ui, f.Centre + f.Forward * 0.02, camForward, MaxRadius * size, alpha);
+            if (!Diagnostic)
+                DrawDisc(ui, f.Centre + f.Forward * 0.02, camForward, MaxRadius * size, alpha);
 
             // Converging streaks on the lens face (radius 0.46 -> 0.06), brighter while charging.
             for (int i = 0; i < 12; i++)
@@ -130,26 +131,17 @@ internal static class LensGlow
     // disc, and an orange disc drawn both in front of and behind opaque geometry. Discs are double-sided.
     private static void DrawDiagnostic(UI3DSessionComponent ui, Vector3D centre, Vector3D camForward)
     {
+        // Round 1 showed opaque double-sided quads, DrawLine and depth all render at the beam origin. The intended sphere
+        // differs in three ways: single winding, per-vertex alpha gradient, small radius. Four 0.12 m discs isolate them:
+        //   top-left  = intended (gradient, single winding)      top-right  = gradient, double-sided
+        //   bottom-left = flat opaque, single winding            bottom-right = flat alpha 0.4, double-sided
         var right = Vector3D.Normalize(Vector3D.Cross(camForward, Math.Abs(camForward.Z) > 0.95 ? new Vector3D(1, 0, 0) : new Vector3D(0, 0, 1)));
         var up = Vector3D.Cross(right, camForward);
-        var white = new ColorSRGB(1f, 1f, 1f, 1f);
-        ui.DrawLine(centre - right * 1.5, white, centre + right * 1.5, white, 8f);
-        ui.DrawLine(centre - up * 1.5, white, centre + up * 1.5, white, 8f);
-        SolidDisc(ui, centre, right, up, 1.2, new ColorSRGB(0.1f, 0.9f, 1f, 1f), UI3DSessionComponent.DepthBehavior.InFront);
-        SolidDisc(ui, centre + camForward * -0.01, right, up, 0.6, new ColorSRGB(1f, 0.5f, 0f, 1f), UI3DSessionComponent.DepthBehavior.Both);
-    }
-
-    private static void SolidDisc(UI3DSessionComponent ui, Vector3D centre, Vector3D right, Vector3D up, double radius,
-        ColorSRGB colour, UI3DSessionComponent.DepthBehavior depth)
-    {
-        Vector3 P(double angle, double r) => (Vector3)(centre + (right * Math.Cos(angle) + up * Math.Sin(angle)) * r - ui.CameraTransform);
-        var c = (Vector3)(centre - ui.CameraTransform);
-        for (int i = 0; i < Segments; i++)
-        {
-            double a0 = i * 2 * Math.PI / Segments, a1 = (i + 1) * 2 * Math.PI / Segments;
-            ui.DrawQuad(c, P(a0, radius), P(a1, radius), c, colour, depth);   // one winding
-            ui.DrawQuad(c, P(a1, radius), P(a0, radius), c, colour, depth);   // and the other
-        }
+        var c = centre - camForward * 0.05;
+        DrawDisc(ui, c - right * 0.3 + up * 0.3, camForward, 0.12, 1f, doubleSided: false, flat: false);
+        DrawDisc(ui, c + right * 0.3 + up * 0.3, camForward, 0.12, 1f, doubleSided: true, flat: false);
+        DrawDisc(ui, c - right * 0.3 - up * 0.3, camForward, 0.12, 1f, doubleSided: false, flat: true);
+        DrawDisc(ui, c + right * 0.3 - up * 0.3, camForward, 0.12, 0.4f, doubleSided: true, flat: true);
     }
 
     private static ColorSRGB Gradient(double f, float alpha)
@@ -161,7 +153,8 @@ internal static class LensGlow
         return new ColorSRGB(r, g, 1f, alpha * (float)Math.Pow(1 - f, 2.0));
     }
 
-    private static void DrawDisc(UI3DSessionComponent ui, Vector3D centre, Vector3D camForward, double radius, float alpha)
+    private static void DrawDisc(UI3DSessionComponent ui, Vector3D centre, Vector3D camForward, double radius, float alpha,
+        bool doubleSided = false, bool flat = false)
     {
         var right = Vector3D.Normalize(Vector3D.Cross(camForward,
             Math.Abs(camForward.Z) > 0.95 ? new Vector3D(1, 0, 0) : new Vector3D(0, 0, 1)));
@@ -172,10 +165,13 @@ internal static class LensGlow
             double a0 = i * 2 * Math.PI / Segments, a1 = (i + 1) * 2 * Math.PI / Segments;
             for (int j = 0; j < Rings.Length - 1; j++)
             {
-                var inner = Gradient(Rings[j], alpha);
-                var outer = Gradient(Rings[j + 1], alpha);
+                var inner = flat ? new ColorSRGB(1f, 1f, 1f, alpha) : Gradient(Rings[j], alpha);
+                var outer = flat ? inner : Gradient(Rings[j + 1], alpha);
                 ui.DrawQuad(Point(a0, radius * Rings[j]), inner, Point(a1, radius * Rings[j]), inner,
                     Point(a1, radius * Rings[j + 1]), outer, Point(a0, radius * Rings[j + 1]), outer);
+                if (doubleSided)
+                    ui.DrawQuad(Point(a1, radius * Rings[j]), inner, Point(a0, radius * Rings[j]), inner,
+                        Point(a0, radius * Rings[j + 1]), outer, Point(a1, radius * Rings[j + 1]), outer);
             }
         }
     }
