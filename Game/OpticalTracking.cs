@@ -1,6 +1,7 @@
 #if WIRELESS_LINK
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Keen.Game2.Client.WorldObjects.CubeBlocks.Render;
 using Keen.Game2.Client.WorldObjects.CubeGrids;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
@@ -92,8 +93,6 @@ internal static class OpticalTracking
     private static RenderSnapshot? _snapshot;
     private static readonly ConcurrentDictionary<CubeBlockComponent, AnimatedCollider> Colliders = new(ReferenceEqualityComparer.Instance);
     private static readonly ConcurrentDictionary<Guid, byte> MissingColliders = new();
-    private sealed class RequestCount { internal int Count; }
-    private static readonly ConditionalWeakTable<CubeBlockComponent, RequestCount> Requests = new();
 
     // Grid physics owns the block mapping. Use the same animated compound layout as a stock piston.
     private sealed class AnimatedCollider
@@ -161,6 +160,8 @@ internal static class OpticalTracking
         feature.Prefix(typeof(BlockRenderComponent), "Destroy", typeof(OpticalTracking), nameof(BeforeRenderDestroy), args: []);
         feature.Postfix(typeof(BlockPhysicsUtils), nameof(BlockPhysicsUtils.TryGetBlockCustomCollider),
             typeof(OpticalTracking), nameof(AfterCustomCollider), args: [typeof(Entity)]);
+        feature.Prefix(typeof(GridPhysicsComponent), "AddCatalogColliders", typeof(OpticalTracking), nameof(BeforeAddCatalogColliders),
+            args: [typeof(ReadOnlySpan<ISparseGridCollider.Block>), typeof(Span<int>), typeof(Span<CubeBlockComponent>)]);
         feature.Postfix(typeof(BlockPhysicsUtils), nameof(BlockPhysicsUtils.TryGetBlockCurrentCollider),
             typeof(OpticalTracking), nameof(AfterCurrentCollider), args: [typeof(Entity)]);
         feature.Postfix(typeof(BlockPhysicsUtils), nameof(BlockPhysicsUtils.IsHitBlockSolid),
@@ -170,19 +171,33 @@ internal static class OpticalTracking
 
     private static void AfterCustomCollider(Entity block, ref IPhysicsCollider? __result)
     {
-        if (__result is not null || block.TryGet<CubeBlockComponent>() is not { } endpoint ||
-            GetMount(endpoint) is not { } mount)
-            return;
+        if (__result is null && block.TryGet<CubeBlockComponent>() is { } endpoint)
+            __result = GetCompound(block, endpoint);
+    }
+
+    // The grid builds its sparse collider from block structs created at an inlined call site that bypasses
+    // the TryGetBlockCustomCollider patch. Supply the compound where the structs are consumed.
+    private static void BeforeAddCatalogColliders(ReadOnlySpan<ISparseGridCollider.Block> blocks, Span<int> indices,
+        Span<CubeBlockComponent> components)
+    {
+        var writable = MemoryMarshal.CreateSpan(ref MemoryMarshal.GetReference(blocks), blocks.Length);
+        for (var i = 0; i < writable.Length; i++)
+        {
+            var component = components[indices[i]];
+            if (GetMount(component) is null || BlockPhysicsUtils.TryGetBlockPhysicsColliderProvider(component.Entity)?.CustomCollider is not null ||
+                GetCompound(component.Entity, component) is not { } compound)
+                continue;
+            var b = writable[i];
+            writable[i] = new ISparseGridCollider.Block(b.BlockIndex, b.Position, b.Orientation, compound);
+        }
+    }
+
+    private static IPhysicsCollider? GetCompound(Entity block, CubeBlockComponent endpoint)
+    {
+        if (GetMount(endpoint) is not { } mount)
+            return null;
         lock (Colliders)
         {
-            var requests = Requests.GetOrCreateValue(endpoint);
-            if (requests.Count++ < 4)
-            {
-                var frames = new System.Diagnostics.StackTrace(1, false).GetFrames();
-                var callers = string.Join(" < ", frames.Take(4).Select(f => f.GetMethod() is { } m ? $"{m.DeclaringType?.Name}.{m.Name}" : "?"));
-                Log.Write($"Optical collider request #{requests.Count} for {(GetMount(endpoint) == Tx ? "TX" : "RX")} from {callers}; " +
-                          $"{(Hooks.IsAudioClient(block.Scene) ? "CLIENT" : "server")} scene.");
-            }
             if (!Colliders.TryGetValue(endpoint, out var collider))
             {
                 var session = block.GetSession();
@@ -194,42 +209,16 @@ internal static class OpticalTracking
                 {
                     if (MissingColliders.TryAdd(mount.Base, 0))
                         Log.Write($"Missing SDK collision shape for optical mount {mount.Base}.");
-                    return;
+                    return null;
                 }
-                var startPose = MakePose(mount, SavedAim(endpoint) ?? mount.RestAim);
-                collider = new AnimatedCollider(physics.Colliders, mount, body, yoke, head, startPose);
+                collider = new AnimatedCollider(physics.Colliders, mount, body, yoke, head,
+                    MakePose(mount, SavedAim(endpoint) ?? mount.RestAim));
                 Colliders[endpoint] = collider;
-                try { ProbeColliders(mount, mount == Tx ? "TX" : "RX", body, yoke, head, collider.Compound, startPose); }
-                catch (Exception ex) { Log.Write($"Optical collider probe failed: {ex.Message}"); }
-                Log.Write($"Optical collider registered for {(mount == Tx ? "TX" : "RX")} at {block.Data.GetWorldTransform().Position}: base+yoke+head compound, {(Hooks.IsAudioClient(block.Scene) ? "CLIENT" : "server")} scene.");
+                Log.Write($"Optical collider registered for {(mount == Tx ? "TX" : "RX")} at {block.Data.GetWorldTransform().Position}: base+yoke+head compound.");
             }
-            __result = collider.Compound;
+            return collider.Compound;
         }
     }
-
-    // One-time diagnostic: cast block-local rays through where the yoke and head should be, at rest pose.
-    private static void ProbeColliders(Mount mount, string role, IPhysicsCollider body, IPhysicsCollider yoke,
-        IPhysicsCollider head, ICompoundCollider compound, Pose pose)
-    {
-        static int Hits(IPhysicsCollider collider, Vector3 from, Vector3 dir)
-        {
-            using var buffer = Keen.VRage.Library.Memory.Buffer.Inline1<ColliderSweepQueryHit>("LptProbe");
-            var args = new Keen.VRage.Core.Game.GameSystems.Queries.RayCastArgs(new Vector3D(from.X, from.Y, from.Z), dir);
-            collider.CastRay(buffer, in args, Quaternion.Identity, CollisionPreset.Closest);
-            return buffer.Count;
-        }
-        var across = new Vector3(8, 0, 0);
-        // Yoke plate and head, each in its own model frame then in block frame through the compound.
-        var yokeLocal = new Vector3(-4, 0, 1.2f);
-        var headLocal = new Vector3(-4, 0, 0);
-        var yokeBlock = pose.Yoke.Position + yokeLocal;
-        var headBlock = pose.Transform.Position + headLocal;
-        Log.Write($"Optical collider probe {role}: yoke model {Hits(yoke, yokeLocal, across)}, head model {Hits(head, headLocal, across)}, " +
-                  $"yoke block {Hits(compound, yokeBlock, across)}, head block {Hits(compound, headBlock, across)}, " +
-                  $"base block {Hits(compound, new Vector3(-4, 0, mount.Pivot.Z + 5), across)}, " +
-                  $"yoke pos {pose.Yoke.Position}, head pos {pose.Transform.Position}.");
-    }
-
     private static void AfterCurrentCollider(Entity block, ref IPhysicsCollider? __result)
     {
         if (block.TryGet<CubeBlockComponent>() is { } endpoint && Colliders.TryGetValue(endpoint, out var collider) &&
