@@ -6,6 +6,8 @@
     <TargetFramework>net9.0</TargetFramework>
     <DefineConstants Condition="'$(NativeConsumerDiagnostic)' == 'true'">$(DefineConstants);NATIVE_CONSUMER_TRACE</DefineConstants>
     <DefineConstants Condition="'$(WirelessLinkPrototype)' == 'true'">$(DefineConstants);WIRELESS_LINK</DefineConstants>
+    <!-- Experimental funded directional link; implies the wireless prototype. Output: bin/DirectionalPowerPrototype. -->
+    <DefineConstants Condition="'$(DirectionalPowerPrototype)' == 'true'">$(DefineConstants);WIRELESS_LINK;DIRECTIONAL_POWER</DefineConstants>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>

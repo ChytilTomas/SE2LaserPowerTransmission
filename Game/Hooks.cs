@@ -29,12 +29,22 @@ internal static class Hooks
         Feature.Define("Native transmitter trace (ledger disabled)", NativeConsumerTrace.Declare);
 #else
 #if WIRELESS_LINK
+#if DIRECTIONAL_POWER
+        // Independent fail-closed watchdog: its own feature, so a settlement fault that switches the link
+        // feature off leaves the watchdog patched. The link feature depends on it at install.
+        FundedLink.Watchdogs = Feature.Define("Funded link watchdog", feature =>
+            feature.Prefix(typeof(Scene), "Tick", typeof(Hooks), nameof(BeforeSceneTick), args: [typeof(bool)]));
+#endif
         var electrical = Feature.Define("Wireless native link", feature =>
         {
             WirelessLink.Declare(feature);
             OpticalTracking.Declare(feature);
             feature.Postfix(typeof(Scene), "Tick", typeof(Hooks), nameof(AfterSceneTick), args: [typeof(bool)]);
-        });
+        }
+#if DIRECTIONAL_POWER
+        , FundedLink.Watchdogs
+#endif
+        );
 #else
         var electrical = Feature.Define("Battery-to-battery transfer", feature =>
         {
@@ -122,6 +132,16 @@ internal static class Hooks
         paused = pause?.IsPaused ?? true;
         return pause is not null && ReferenceEquals(pause.Scene, scene) &&
             scene.UserObject is Session server && !server.IsUnloading;
+    }
+#endif
+
+#if DIRECTIONAL_POWER
+    private static void BeforeSceneTick(Scene __instance)
+    {
+        var pause = Volatile.Read(ref _serverPause);
+        if (pause is not null && ReferenceEquals(__instance, pause.Scene) &&
+            __instance.UserObject is Session server && !server.IsUnloading && __instance.IsCurrentThreadDCS())
+            FundedLink.Watchdog(server, pause.IsPaused);
     }
 #endif
 

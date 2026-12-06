@@ -1,6 +1,7 @@
 # Export the native mod with the installed SDK, then deploy it beside the wireless plugin.
 # Use -ContentOnly after content edits to skip plugin-file deployment; this script never builds the plugin.
-param([switch]$ContentOnly, [switch]$ReceiverOnly, [switch]$SeparateLaunch)
+# -DirectionalPower deploys the experimental funded link to bin\DirectionalPowerPrototype only.
+param([switch]$ContentOnly, [switch]$ReceiverOnly, [switch]$SeparateLaunch, [switch]$DirectionalPower)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if ($ReceiverOnly) { $ContentOnly = $true }
@@ -15,9 +16,11 @@ $gameRoot = Split-Path $game2 -Parent
 $sdk = Join-Path (Split-Path $gameRoot -Parent) 'Space Engineers 2 - Mod SDK'
 $builder = Join-Path $sdk 'Editor\VRage.ContentPipeline.Builder.exe'
 $sourceProject = Join-Path $repo 'mod\LaserPowerEndpoints\LaserPowerEndpoints.vrgproj'
-$deploy = Join-Path $repo 'bin\WirelessOnePlate'
+$flavor = if ($DirectionalPower) { 'DirectionalPowerPrototype' } else { 'WirelessOnePlate' }
+$deploy = Join-Path $repo "bin\$flavor"
 if ($SeparateLaunch) {
     if ($ContentOnly) { throw 'A separate launch requires a complete deployment.' }
+    if ($DirectionalPower) { throw 'A separate launch is not supported for the directional power prototype.' }
     $deploy = Join-Path $repo ('bin\WirelessTracking-' + [guid]::NewGuid().ToString('N'))
 }
 $deployMod = Join-Path $deploy 'Mod'
@@ -25,7 +28,7 @@ if (-not $SeparateLaunch -and (Get-Process SpaceEngineers2 -ErrorAction Silently
 if (-not (Test-Path -LiteralPath $builder)) { throw "SDK exporter not found: $builder" }
 if (-not (Test-Path -LiteralPath $sourceProject)) { throw "Mod project not found: $sourceProject" }
 if (-not $ContentOnly) {
-    $build = Join-Path $repo 'bin\Build\WirelessOnePlate'
+    $build = Join-Path $repo "bin\Build\$flavor"
     $plugin = Join-Path $build "$name.dll"
     if (-not (Test-Path -LiteralPath $plugin)) { throw 'Run build-prototype.ps1 before deployment.' }
     New-Item -ItemType Directory -Force $deploy | Out-Null
@@ -34,6 +37,7 @@ if (-not $ContentOnly) {
 if (-not $ReceiverOnly) {
     foreach ($file in 'audio.json', 'beam.json', 'wireless.json') { Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $deploy -Force }
     Copy-Item -Path (Join-Path $repo 'audio\*.wav') -Destination $deploy -Force
+    if ($DirectionalPower) { Copy-Item -LiteralPath (Join-Path $repo 'directional-power.json') -Destination $deploy -Force }
 }
 $stage = Join-Path $env:TEMP ("LPT-EndpointExport-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CS8500</NoWarn>
+    <DefineConstants>$(DefineConstants);DIRECTIONAL_POWER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Electrical/FundedLedger.cs" Link="FundedLedger.cs" />
+    <Reference Include="$(Game2Dir)/Game2.Simulation.dll;$(Game2Dir)/VRage.DCS.dll;$(Game2Dir)/VRage.Library.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

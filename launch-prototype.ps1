@@ -1,5 +1,6 @@
 # Launch SE2 through Steam with the deployed plugin and native mod project.
-param([switch]$EmptyWorld)
+# -DirectionalPower launches the experimental funded link from bin\DirectionalPowerPrototype.
+param([switch]$EmptyWorld, [switch]$DirectionalPower)
 $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
 $props = Join-Path $repo 'Game2Dir.local.props'
@@ -11,7 +12,7 @@ $gameRoot = Split-Path $game2 -Parent
 $steamRoot = Split-Path (Split-Path (Split-Path $gameRoot -Parent) -Parent)
 $steam = Join-Path $steamRoot 'steam.exe'
 $vanilla = Join-Path $gameRoot 'GameData\Vanilla\Vanilla.vrgproj'
-$deploy = Join-Path $repo 'bin\WirelessOnePlate'
+$deploy = Join-Path $repo $(if ($DirectionalPower) { 'bin\DirectionalPowerPrototype' } else { 'bin\WirelessOnePlate' })
 $plugin = Join-Path $deploy 'SE2LaserPowerTransmission.dll'
 $mod = Join-Path $deploy 'Mod\LaserPowerEndpoints.vrgproj'
 if (Get-Process SpaceEngineers2 -ErrorAction SilentlyContinue) { throw 'Space Engineers 2 is already running.' }

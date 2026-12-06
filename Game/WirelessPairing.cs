@@ -46,7 +46,11 @@ internal static class WirelessPairing
     }
 
     private sealed record TerminalState(bool Transmitter, bool Paired, bool Owned, string Partner, Status Link, string? Error, Receiver[] Receivers);
+#if DIRECTIONAL_POWER
+    internal sealed record Status(string Connection, double Distance, string Alignment, string Path, string? Power = null)
+#else
     internal sealed record Status(string Connection, double Distance, string Alignment, string Path)
+#endif
     {
         internal string DistanceText => double.IsFinite(Distance) ? $"{Distance:N1} m" : "Unavailable";
     }
@@ -286,6 +290,10 @@ internal static class WirelessPairing
         AddDetail("Distance", distance);
         AddDetail("Alignment", alignment);
         AddDetail("Obstruction", obstruction);
+#if DIRECTIONAL_POWER
+        var power = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        AddDetail("Power", power);
+#endif
 
         var panel = new StackPanel
         {
@@ -347,6 +355,9 @@ internal static class WirelessPairing
                 distance.Text = state.Link.DistanceText;
                 alignment.Text = state.Link.Alignment;
                 obstruction.Text = state.Link.Path;
+#if DIRECTIONAL_POWER
+                power.Text = state.Link.Power ?? "Idle";
+#endif
                 details.IsVisible = state.Paired;
                 error.Text = state.Error;
                 error.IsVisible = state.Error is not null;

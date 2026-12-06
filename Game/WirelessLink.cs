@@ -68,10 +68,16 @@ internal sealed class WirelessLink(Guid id)
         Log.Write($"Wireless maximum range: {_rangeMetres} m.");
         feature.Prefix(typeof(CubeBlockDefinition), "ComputeRecipeAmounts", typeof(WirelessLink),
             nameof(BeforeRecipeAmounts), args: [typeof(float)]);
+#if DIRECTIONAL_POWER
+        // No conveyor link exists, so TX attachment, construction and stock-link restrictions are not applied.
+        // Separation is checked every settlement by the funded link's same-network and cycle guard.
+        FundedLink.Declare(feature);
+#else
         feature.Prefix(typeof(CubeGridComponent), "GridsConnectionChanged", typeof(WirelessLink), nameof(BeforeGridConnection));
         feature.Prefix(typeof(ConveyorSystemComponent), "OnBlocksChanged", typeof(WirelessLink), nameof(BeforeBlocksChanged));
         feature.Prefix(typeof(ConveyorSystemComponent), "LinkConveyors", typeof(WirelessLink), nameof(BeforeStockLink),
             args: [typeof(ConveyorSystemComponent), typeof(int), typeof(ConveyorSystemComponent), typeof(int)]);
+#endif
     }
 
     private static void BeforeRecipeAmounts(CubeBlockDefinition __instance, ref float mass)
@@ -126,12 +132,21 @@ internal sealed class WirelessLink(Guid id)
             if (!Links.TryGetValue(key, out var link))
                 Links.Add(key, link = new WirelessLink(key));
             link.Update(server, tx, rx, paused);
+#if DIRECTIONAL_POWER
+            Statuses[key] = new WirelessPairing.Status(link._status, link._distance, link._alignment, link._obstruction,
+                FundedLink.PowerText(key));
+#else
             Statuses[key] = new WirelessPairing.Status(link._status, link._distance, link._alignment, link._obstruction);
+#endif
         }
         foreach (var endpoint in Endpoints.Values)
             StatusIndicators.Set(WirelessPairing.Id(endpoint), endpoint.Data.GetWorldTransform().Position, IndicatorState(endpoint),
                 $"functional {endpoint.Functional}, enabled {endpoint.Enabled}, supplied {endpoint.Supplied}");
         OpticalTracking.Publish(server.Scene, Endpoints.Values, paused);
+#if DIRECTIONAL_POWER
+        // Last: an injected settlement throw must not skip status lights or optics.
+        FundedLink.Tick(server, paused);
+#endif
     }
 
     // No glow unless the block is built, switched on and supplied. Red: path blocked. Amber: standby, unpaired or tracking.
@@ -166,7 +181,11 @@ internal sealed class WirelessLink(Guid id)
         _obstruction = "Not checked";
         if (paused) { _resume |= _active is not null; LaserBeam.Suspend(id); Wait("simulation paused"); return; }
         LaserBeam.NoteRunning(id);
+#if DIRECTIONAL_POWER
+        if (!tx.Enabled) { FundedLink.Rearm(id); Wait("LPT TX switched off"); return; }
+#else
         if (!tx.Enabled) { Wait("LPT TX switched off"); return; }
+#endif
         if (!rx.Enabled) { Wait("LPT RX switched off"); return; }
         if (!tx.Functional || !rx.Functional) { Wait("an endpoint is incomplete or damaged"); return; }
         if (tx.Grid is not { GridClosing: false } txGrid || rx.Grid is not { GridClosing: false } rxGrid ||
@@ -179,6 +198,12 @@ internal sealed class WirelessLink(Guid id)
         var owner = WirelessPairing.Owner(tx);
         if (!owner.IsValid() || !owner.Equals(WirelessPairing.Owner(rx)))
         { Wait("endpoint grids need the same valid owner and no conflicting block owner"); return; }
+#if DIRECTIONAL_POWER
+        if (txGrid.Entity.TryGet<ConveyorSystemComponent>() is not { } txSystem ||
+            rxGrid.Entity.TryGet<ConveyorSystemComponent>() is not { } rxSystem)
+        { Wait("an endpoint grid has no conveyor system"); return; }
+        int a = -1, b = -1;
+#else
         foreach (var grid in txGrid.GetAllGridsInShip())
         {
             if (!ReferenceEquals(grid, txGrid.Entity))
@@ -192,6 +217,7 @@ internal sealed class WirelessLink(Guid id)
             rxGrid.Entity.TryGet<ConveyorSystemComponent>() is not { } rxSystem ||
             !TryNode(tx, txSystem, out int a) || !TryNode(rx, rxSystem, out int b))
         { Wait("an endpoint has no registered conveyor node"); return; }
+#endif
 
         var start = EndpointPosition(tx, TransmitterDefinition);
         var end = EndpointPosition(rx, ReceiverDefinition);
@@ -235,6 +261,10 @@ internal sealed class WirelessLink(Guid id)
         var wanted = new Edge(server, txSystem, a, rxSystem, b, tx.Entity, rx.Entity);
         if (_active is not null && _active != wanted)
             Disconnect("selected endpoint or conveyor node changed");
+#if DIRECTIONAL_POWER
+        if (_active is not null && FundedLink.Blocked(id) is { } blocked)
+        { Wait(blocked); return; }
+#else
         foreach (var link in txSystem.ConveyorGraph.Links)
         {
             if (_active != wanted || link.localNode != a || link.foreignNode != b ||
@@ -255,8 +285,13 @@ internal sealed class WirelessLink(Guid id)
             Wait("transmitter node exposes inventory");
             return;
         }
+#endif
         if (_active != wanted)
         {
+#if DIRECTIONAL_POWER
+            if (FundedLink.Precheck(id, txSystem, rxSystem) is { } rejection)
+            { Wait(rejection); return; }
+#else
             var txNetwork = txSystem.GetConnectedSystems();
             var rxNetwork = rxSystem.GetConnectedSystems();
             if (txNetwork.Count != 1 || rxNetwork.Contains(txSystem) ||
@@ -266,6 +301,7 @@ internal sealed class WirelessLink(Guid id)
             if (Links.Values.Any(other => other._active is { } edge &&
                 (txNetwork.Contains(edge.Tx) || rxNetwork.Contains(edge.Tx))))
             { Wait("resource network already has a wireless link"); return; }
+#endif
             // Resume after pause and world load reconnect silently; every other connection runs the startup sequence.
             if (!_resume && !LaserBeam.InLoadGrace)
             {
@@ -281,6 +317,14 @@ internal sealed class WirelessLink(Guid id)
             }
             _startingAt = 0;
             _resume = false;
+#if DIRECTIONAL_POWER
+            if (FundedLink.Activate(server, id, tx, rx, txSystem, rxSystem) is { } failure)
+            { Wait(failure); return; }
+            _active = wanted;
+            Log.Write(_lastDisconnect is null ? "Funded wireless link connected: eligible endpoints and clear path."
+                : $"Funded wireless link reconnected: eligibility restored after {_lastDisconnect}.");
+            _lastDisconnect = null;
+#else
             _connecting = true;
             try
             {
@@ -291,6 +335,7 @@ internal sealed class WirelessLink(Guid id)
                 _lastDisconnect = null;
             }
             finally { _connecting = false; }
+#endif
         }
         // These effects indicate connectivity. The shared distributor does not expose per-edge watts.
         _status = "Connected";
@@ -530,10 +575,19 @@ internal sealed class WirelessLink(Guid id)
         }
         if (_active is not { } edge)
             return;
+#if DIRECTIONAL_POWER
+        // Paused jobs move no energy; keeping the funded link wanted preserves the silent resume.
+        if (reason != "simulation paused")
+            FundedLink.Release(id, reason);
+        _lastDisconnect = reason;
+        _active = null;
+        Log.Write($"Funded wireless link disconnected: {reason}.");
+#else
         bool removed = ConveyorSystemComponent.TryUnlinkConveyors(edge.Tx, edge.A, edge.Rx, edge.B);
         _lastDisconnect = reason;
         _active = null;
         Log.Write($"Wireless graph link disconnected: {reason}; native edge removed={removed}.");
+#endif
     }
 
     private sealed record Edge(Session Session, ConveyorSystemComponent Tx, int A, ConveyorSystemComponent Rx, int B, Entity TxBlock, Entity RxBlock);

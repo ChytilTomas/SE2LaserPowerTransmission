@@ -1,5 +1,6 @@
 # Build the wireless prototype plugin into a staging folder; deployment stays separate.
-param([string]$Configuration = 'Debug')
+# -DirectionalPower builds the experimental funded link into bin\Build\DirectionalPowerPrototype.
+param([string]$Configuration = 'Debug', [switch]$DirectionalPower)
 $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
 $name = 'SE2LaserPowerTransmission'
@@ -8,8 +9,9 @@ if (-not (Test-Path -LiteralPath $props)) { throw 'Game2Dir.local.props is missi
 $m = [regex]::Match((Get-Content -LiteralPath $props -Raw), '<Game2Dir>([^<]+)</Game2Dir>')
 if (-not $m.Success) { throw 'Game2Dir is missing from Game2Dir.local.props.' }
 $game2 = $m.Groups[1].Value
-$output = Join-Path $repo 'bin\Build\WirelessOnePlate'
+$output = Join-Path $repo $(if ($DirectionalPower) { 'bin\Build\DirectionalPowerPrototype' } else { 'bin\Build\WirelessOnePlate' })
+$flavor = if ($DirectionalPower) { '-p:DirectionalPowerPrototype=true' } else { '-p:WirelessLinkPrototype=true' }
 New-Item -ItemType Directory -Force $output | Out-Null
-dotnet build $repo -c $Configuration --no-restore '-p:WirelessLinkPrototype=true' "-p:Game2Dir=$game2" -o $output --nologo -v q
+dotnet build $repo -c $Configuration --no-restore $flavor "-p:Game2Dir=$game2" -o $output --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'Plugin build failed.' }
 Write-Host "Built: $(Join-Path $output "$name.dll")"
