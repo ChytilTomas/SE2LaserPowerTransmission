@@ -2,17 +2,26 @@
   "transmitter": {
     "event": "event:/SFX/Block/ReactorLarge",
     "rangeMetres": 30,
-    "volume": 0.55,
+    "volume": 1.1,
     "lowPitch": 0.85,
-    "highPitch": 1.04
+    "highPitch": 1.04,
+    "loop": "TX_V4_EMHumWithLaserHint_Loop15s.wav",
+    "powerUp": "TX_V4_EMHumWithLaserHint_PowerUp.wav",
+    "powerDown": "TX_V4_EMHumWithLaserHint_PowerDown.wav"
   },
   "receiver": {
     "event": "event:/SFX/Block/ReactorSmall",
     "rangeMetres": 20,
-    "volume": 0.275,
+    "volume": 0.55,
     "lowPitch": 0.94,
-    "highPitch": 1.06
+    "highPitch": 1.06,
+    "loop": "RX_V4_EMHumWithLaserHint_Loop15s.wav",
+    "powerUp": "RX_V4_EMHumWithLaserHint_PowerUp.wav",
+    "powerDown": "RX_V4_EMHumWithLaserHint_PowerDown.wav"
   },
   "smoothingSeconds": 0.18,
-  "fadeOutSeconds": 0.07
+  "fadeOutSeconds": 0.07,
+  "collision": "Collision_BlockedCutoff.wav",
+  "collisionVolume": 0.5,
+  "crossfadeSeconds": 1.2
 }

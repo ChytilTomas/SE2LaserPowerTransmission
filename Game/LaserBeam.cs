@@ -1,5 +1,6 @@
 #if WIRELESS_LINK
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Keen.Game2.Client.GameSystems.CameraSystems;
 using Keen.Game2.Client.GameSystems.PlayerControl;
 using Keen.VRage.DCS.Components;
@@ -18,19 +19,88 @@ internal static class LaserBeam
     private static readonly ConcurrentDictionary<Guid, Link> Links = new();
     internal static IReadOnlyCollection<KeyValuePair<Guid, Link>> CurrentLinks => Links.ToArray();
 
+    // Transmission state, independent of any listener: when each link's current transmission began,
+    // links suspended by a pause (silent), and stop events (obstruction, disable, unpair) for audio to consume.
+    internal sealed record Stop(Guid Id, Scene ServerScene, Vector3D Start, bool Obstruction, long At);
+    internal const double BeamDelaySeconds = 0.5;
+    private const double LoadGraceSeconds = 10;
+    private static readonly ConcurrentDictionary<Guid, long> Started = new();
+    private static readonly ConcurrentDictionary<Guid, byte> Suspended = new();
+    private static readonly ConcurrentQueue<Stop> Stops = new();
+    private static long _runStart;
+
+    // First unpaused tick after a world attaches; links already transmitting then are "loaded", not "started".
+    internal static void NoteRunning(Guid id)
+    {
+        Suspended.TryRemove(id, out _);
+        if (Volatile.Read(ref _runStart) == 0)
+            Volatile.Write(ref _runStart, Stopwatch.GetTimestamp());
+    }
+
+    internal static double ActiveAge(Guid id) =>
+        Started.TryGetValue(id, out long at) ? Stopwatch.GetElapsedTime(at).TotalSeconds : 0;
+
+    internal static bool TryDequeueStop(out Stop stop) => Stops.TryDequeue(out stop!);
+
+    private static void Enqueue(Stop stop)
+    {
+        Stops.Enqueue(stop);
+        while (Stops.Count > 32)
+            Stops.TryDequeue(out _);
+    }
+
     public static void Publish(Scene scene, Vector3D start, Vector3D end, decimal deliveredMW, decimal inputMW) =>
         Publish(Guid.Empty, scene, start, end, deliveredMW, inputMW);
 
     internal static void Publish(Guid id, Scene scene, Vector3D start, Vector3D end, decimal deliveredMW,
         decimal inputMW, bool isObstruction = false)
     {
+        Suspended.TryRemove(id, out _);
+        if (isObstruction)
+        {
+            if (Started.TryRemove(id, out _))
+                Enqueue(new Stop(id, scene, start, true, Stopwatch.GetTimestamp()));
+        }
+        else if (!Started.ContainsKey(id))
+        {
+            long now = Stopwatch.GetTimestamp();
+            long run = Volatile.Read(ref _runStart);
+            bool loaded = run != 0 && Stopwatch.GetElapsedTime(run, now).TotalSeconds < LoadGraceSeconds;
+            Started[id] = loaded ? now - 3600 * Stopwatch.Frequency : now;
+        }
         var link = new Link(scene, start, end, (float)deliveredMW, (float)inputMW, isObstruction);
         if (!Links.TryGetValue(id, out var current) || current != link)
             Links[id] = link;
     }
 
-    internal static void Hide(Guid id) => Links.TryRemove(id, out _);
-    public static void Hide() => Links.Clear();
+    internal static bool IsVisible(Guid id) => ActiveAge(id) >= BeamDelaySeconds;
+
+    // A pause removes the beam silently; the transmission resumes without a new start or stop.
+    internal static void Suspend(Guid id)
+    {
+        if (Started.ContainsKey(id))
+            Suspended[id] = 0;
+        Links.TryRemove(id, out _);
+    }
+
+    internal static void Hide(Guid id)
+    {
+        Links.TryRemove(id, out var previous);
+        if (Suspended.ContainsKey(id))
+            return;
+        if (Started.TryRemove(id, out _) && previous is { IsObstruction: false })
+            Enqueue(new Stop(id, previous.ServerScene, previous.Start, false, Stopwatch.GetTimestamp()));
+    }
+
+    public static void Hide()
+    {
+        Links.Clear();
+        Started.Clear();
+        Suspended.Clear();
+        Stops.Clear();
+        Volatile.Write(ref _runStart, 0);
+    }
+
 #else
     private static Link? _active;
     internal static Link? Current => Volatile.Read(ref _active) is { IsObstruction: false } link ? link : null;
@@ -63,9 +133,9 @@ internal static class LaserBeam
     {
 #if WIRELESS_LINK
         OpticalTracking.Render(__instance.Entity.Scene, ____renderContracts);
-        foreach (var link in Links.Values)
+        foreach (var (id, link) in Links)
         {
-            if (Hooks.IsBeamClient(__instance.Entity.Scene, link.ServerScene))
+            if (Hooks.IsBeamClient(__instance.Entity.Scene, link.ServerScene) && (link.IsObstruction || IsVisible(id)))
                 DrawLink(__instance, ____renderContracts, ____players, link);
         }
     }

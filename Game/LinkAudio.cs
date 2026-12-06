@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
 using FMOD;
@@ -15,8 +15,10 @@ namespace SE2LaserPowerTransmission.Game;
 
 internal static class LinkAudio
 {
-    private sealed record Endpoint(string Event, float RangeMetres, float Volume, float LowPitch, float HighPitch);
-    private sealed record Settings(Endpoint Transmitter, Endpoint Receiver, float SmoothingSeconds, float FadeOutSeconds);
+    private sealed record Endpoint(string Event, float RangeMetres, float Volume, float LowPitch, float HighPitch,
+        string? Loop = null, string? PowerUp = null, string? PowerDown = null);
+    private sealed record Settings(Endpoint Transmitter, Endpoint Receiver, float SmoothingSeconds, float FadeOutSeconds,
+        string? Collision = null, float CollisionVolume = 0.5f, float CrossfadeSeconds = 1.2f);
     private static readonly object Gate = new();
 #if WIRELESS_LINK
     private static readonly Dictionary<Guid, (Voice Transmitter, Voice Receiver)> Voices = new();
@@ -26,12 +28,17 @@ internal static class LinkAudio
 #endif
     private static Settings? _settings;
     private static FieldInfo? _nativeInstance;
+    private static FieldInfo? _coreField;
+    private static object? _audioManager;
+    private static readonly Dictionary<string, Sound> Sounds = new();
+    private static readonly HashSet<string> Failed = new();
     private static Scene? _scene;
     private static long _lastTick;
 
     public static void Declare(Feature feature)
     {
         _nativeInstance = feature.NeedField(typeof(AudioEventInstance), "_fmodInstance");
+        _coreField = feature.NeedField("Keen.VRage.Audio.AudioManager", "_coreSystem");
         var assembly = typeof(LinkAudio).Assembly;
         string? directory = Path.GetDirectoryName(assembly.Location);
         string? path = directory is null ? null : Path.Combine(directory, "audio.json");
@@ -50,7 +57,7 @@ internal static class LinkAudio
 
     private static bool Valid(Endpoint endpoint) =>
         endpoint is not null && !string.IsNullOrWhiteSpace(endpoint.Event) &&
-        endpoint.RangeMetres is > 0f and <= 100f && endpoint.Volume is >= 0f and <= 1f &&
+        endpoint.RangeMetres is > 0f and <= 100f && endpoint.Volume is >= 0f and <= 2f &&
         endpoint.LowPitch is >= 0.5f and <= 2f && endpoint.HighPitch is >= 0.5f and <= 2f;
 
     private static void AfterClientTick(Scene __instance)
@@ -84,15 +91,29 @@ internal static class LinkAudio
             try
             {
 #if WIRELESS_LINK
+                // Transmission state (LaserBeam) is separate from playback state (voices): stops are events.
+                while (LaserBeam.TryDequeueStop(out var stop))
+                {
+                    if (Stopwatch.GetElapsedTime(stop.At).TotalSeconds > 2 || !Hooks.IsBeamClient(__instance, stop.ServerScene))
+                        continue;
+                    if (Voices.TryGetValue(stop.Id, out var stopped))
+                    {
+                        stopped.Transmitter.Stopped(manager, settings.Transmitter);
+                        stopped.Receiver.Stopped(manager, settings.Receiver);
+                    }
+                    if (stop.Obstruction)
+                        PlayOneShot(manager, settings.Collision, settings.CollisionVolume, settings.Transmitter.RangeMetres, stop.Start);
+                }
                 var links = LaserBeam.CurrentLinks;
                 foreach (var (id, link) in links)
                 {
                     if (link.IsObstruction || !Hooks.IsBeamClient(__instance, link.ServerScene))
                         continue;
+                    double age = LaserBeam.ActiveAge(id);
                     if (!Voices.TryGetValue(id, out var voices))
                         Voices.Add(id, voices = (new Voice(), new Voice()));
-                    voices.Transmitter.Update(manager, settings.Transmitter, link.Start, link.InputMW, elapsed, settings);
-                    voices.Receiver.Update(manager, settings.Receiver, link.End, link.DeliveredMW, elapsed, settings);
+                    voices.Transmitter.Update(manager, settings.Transmitter, link.Start, link.InputMW, elapsed, settings, age);
+                    voices.Receiver.Update(manager, settings.Receiver, link.End, link.DeliveredMW, elapsed, settings, age);
                 }
                 foreach (var (id, voices) in Voices)
                 {
@@ -129,6 +150,59 @@ internal static class LinkAudio
         }
     }
 
+    private static bool TryCore(IAudioManager manager, out FMOD.System core)
+    {
+        core = default;
+        if (_coreField?.DeclaringType is not { } type)
+            return false;
+        _audioManager ??= type.GetProperty("Instance",
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.FlattenHierarchy)?.GetValue(null);
+        return _audioManager is not null && _coreField.GetValue(_audioManager) is FMOD.System c && c.hasHandle() && (core = c).hasHandle();
+    }
+
+    private static bool TryLoad(FMOD.System core, string? file, bool loop, out Sound sound)
+    {
+        sound = default;
+        if (string.IsNullOrEmpty(file) || Failed.Contains(file))
+            return false;
+        if (Sounds.TryGetValue(file, out sound) && sound.hasHandle())
+            return true;
+        string? directory = Path.GetDirectoryName(typeof(LinkAudio).Assembly.Location);
+        string path = Path.Combine(directory ?? "", file);
+        if (!File.Exists(path))
+        {
+            Log.Write($"Laser audio file missing: {path}");
+            Failed.Add(file);
+            return false;
+        }
+        var mode = MODE._2D | MODE.CREATESAMPLE | (loop ? MODE.LOOP_NORMAL : MODE.LOOP_OFF);
+        var result = core.createSound(path, mode, out sound);
+        if (result != RESULT.OK)
+        {
+            Log.Write($"Laser audio could not load {file}: {result}.");
+            Failed.Add(file);
+            return false;
+        }
+        Sounds[file] = sound;
+        return true;
+    }
+
+    // Plays a sample once at distance-attenuated volume (2D; no panning).
+    private static void PlayOneShot(IAudioManager manager, string? file, float volume, float range, Vector3D position)
+    {
+        if (!TryCore(manager, out var core) || !TryLoad(core, file, false, out var sound))
+            return;
+        double distance = manager.GetDistanceToListener(new WorldTransform(position));
+        float proximity = Math.Clamp(1f - (float)(distance / range), 0f, 1f);
+        float gain = volume * proximity * proximity;
+        if (gain <= 0.001f)
+            return;
+        if (core.playSound(sound, default, true, out var channel) != RESULT.OK)
+            return;
+        channel.setVolume(gain);
+        channel.setPaused(false);
+    }
+
     public static void Stop()
     {
         lock (Gate)
@@ -144,6 +218,8 @@ internal static class LinkAudio
             voices.Receiver.Reset();
         }
         Voices.Clear();
+        Sounds.Clear();
+        _audioManager = null;
 #else
         Transmitter.Reset();
         Receiver.Reset();
@@ -161,13 +237,23 @@ internal static class LinkAudio
         private bool _usable;
         private float _volume;
         private float _pitch;
+        private Channel _channel;
+        private bool _custom;
+        private float _age;
+        private float _lastGain;
+        private bool _stopping;
+        private Channel _upChannel;
+        private float _upLength;
+        private bool _crossfade;
 
-        public bool IsQuiet => _voice is null;
+        public bool IsQuiet => _voice is null && !_custom;
 
         public void Update(IAudioManager manager, Endpoint config, Vector3D position,
-            float powerMW, float elapsed, Settings settings)
+            float powerMW, float elapsed, Settings settings, double age = double.PositiveInfinity)
         {
             if (_voice?.IsInvalid == true)
+                Release();
+            if (_custom && !_channel.hasHandle())
                 Release();
 
             float power = Math.Clamp(powerMW / (float)BatteryTransfer.FixtureInputMW, 0f, 1f);
@@ -177,6 +263,14 @@ internal static class LinkAudio
                 double distance = manager.GetDistanceToListener(new WorldTransform(position));
                 float proximity = Math.Clamp(1f - (float)(distance / config.RangeMetres), 0f, 1f);
                 gain = config.Volume * power * proximity * proximity;
+            }
+
+            if (_voice is null && !_custom && gain > 0.0001f)
+                TryStartCustom(manager, config, age, gain);
+            if (_custom)
+            {
+                UpdateCustom(config, position, power, gain, elapsed, settings);
+                return;
             }
 
             if (_voice is null)
@@ -222,6 +316,78 @@ internal static class LinkAudio
             _native.setPitch(_pitch);
         }
 
+        // Power-up only for a fresh transmission start; entering range or loading an active link starts the loop directly.
+        private bool TryStartCustom(IAudioManager manager, Endpoint config, double age, float gain)
+        {
+            if (!TryCore(manager, out var core) || !TryLoad(core, config.Loop, true, out var loop))
+                return false;
+            if (core.playSound(loop, default, true, out _channel) != RESULT.OK)
+                return false;
+            _custom = true;
+            _stopping = false;
+            _crossfade = false;
+            _age = 0f;
+            _lastGain = gain;
+            _volume = 0f;
+            _channel.setVolume(0f);
+            if (age < PowerUpWindowSeconds && TryLoad(core, config.PowerUp, false, out var up) &&
+                core.playSound(up, default, true, out _upChannel) == RESULT.OK)
+            {
+                up.getLength(out uint ms, TIMEUNIT.MS);
+                _upLength = ms / 1000f;
+                _crossfade = true;
+                _volume = gain;
+                _upChannel.setVolume(gain);
+                _upChannel.setPaused(false);
+            }
+            _channel.setPaused(false);
+            return true;
+        }
+
+        private const double PowerUpWindowSeconds = 0.3;
+
+        private void UpdateCustom(Endpoint config, Vector3D position, float power, float gain, float elapsed, Settings settings)
+        {
+            _age += elapsed;
+            if (_stopping)
+                gain = 0f;
+            else if (gain > 0f)
+                _lastGain = gain;
+            float seconds = gain > 0f ? settings.SmoothingSeconds : settings.FadeOutSeconds;
+            _volume += (gain - _volume) * (1f - MathF.Exp(-elapsed / seconds));
+            if (gain == 0f && _volume <= 0.001f)
+            {
+                Release();
+                return;
+            }
+            // Equal-power crossfade across the tail of the power-up sample into the loop.
+            float loopMix = 1f, upMix = 0f;
+            if (_crossfade)
+            {
+                float length = Math.Max(0.2f, settings.CrossfadeSeconds);
+                float x = Math.Clamp((_age - (_upLength - length)) / length, 0f, 1f);
+                loopMix = MathF.Sin(x * MathF.PI * 0.5f);
+                upMix = MathF.Cos(x * MathF.PI * 0.5f);
+                if (x >= 1f)
+                    _crossfade = false;
+            }
+            _channel.setVolume(_volume * loopMix);
+            if (upMix > 0f || _crossfade)
+                _upChannel.setVolume(_volume * upMix);
+        }
+
+        // The transmission itself stopped (obstruction, disable, unpair): finish with one power-down sample.
+        public void Stopped(IAudioManager manager, Endpoint config)
+        {
+            if (!_custom || _stopping)
+                return;
+            _stopping = true;
+            _upChannel.stop();
+            _crossfade = false;
+            if (_lastGain > 0.001f)
+                PlayDown(manager, config, _lastGain);
+        }
+
         private bool Resolve(IAudioManager manager, Endpoint config)
         {
             if (_resolved)
@@ -253,8 +419,27 @@ internal static class LinkAudio
             _usable = false;
         }
 
+        private static void PlayDown(IAudioManager manager, Endpoint config, float gain)
+        {
+            if (!TryCore(manager, out var core) || !TryLoad(core, config.PowerDown, false, out var sound) ||
+                core.playSound(sound, default, true, out var channel) != RESULT.OK)
+                return;
+            channel.setVolume(gain);
+            channel.setPaused(false);
+        }
+
         private void Release()
         {
+            if (_custom)
+            {
+                _custom = false;
+                _channel.stop();
+                _upChannel.stop();
+                _channel = default;
+                _upChannel = default;
+                _volume = 0f;
+                return;
+            }
             var voice = _voice;
             _voice = null;
             _native = default;

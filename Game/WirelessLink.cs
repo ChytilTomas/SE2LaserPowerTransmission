@@ -158,7 +158,8 @@ internal sealed class WirelessLink(Guid id)
         _distance = Distance(tx, rx);
         _alignment = "Unavailable";
         _obstruction = "Not checked";
-        if (paused) { Wait("simulation paused"); return; }
+        if (paused) { LaserBeam.Suspend(id); Wait("simulation paused"); return; }
+        LaserBeam.NoteRunning(id);
         if (!tx.Enabled) { Wait("LPT TX switched off"); return; }
         if (!rx.Enabled) { Wait("LPT RX switched off"); return; }
         if (!tx.Functional || !rx.Functional) { Wait("an endpoint is incomplete or damaged"); return; }

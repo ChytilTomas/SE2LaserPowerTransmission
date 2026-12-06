@@ -33,6 +33,7 @@ if (-not $ContentOnly) {
 }
 if (-not $ReceiverOnly) {
     foreach ($file in 'audio.json', 'beam.json', 'wireless.json') { Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $deploy -Force }
+    Copy-Item -Path (Join-Path $repo 'audio\*.wav') -Destination $deploy -Force
 }
 $stage = Join-Path $env:TEMP ("LPT-EndpointExport-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
