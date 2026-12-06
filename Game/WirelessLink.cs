@@ -344,6 +344,8 @@ internal sealed class WirelessLink(Guid id)
             }
             _startingAt = 0;
             _resume = false;
+            if (_restored)
+                LaserBeam.MarkRestored(id);
             _restored = false;
 #if DIRECTIONAL_POWER
             if (FundedLink.Activate(server, id, tx, rx, txSystem, rxSystem) is { } failure)

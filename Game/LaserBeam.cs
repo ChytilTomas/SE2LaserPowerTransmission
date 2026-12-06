@@ -30,6 +30,8 @@ internal static class LaserBeam
     private static readonly ConcurrentDictionary<Guid, long> Started = new();
     private static readonly ConcurrentDictionary<Guid, byte> Suspended = new();
     private static readonly ConcurrentQueue<Stop> Stops = new();
+    private static readonly ConcurrentDictionary<Guid, long> Restored = new();
+    private const double RestoredQuietSeconds = 6;
     private static long _runStart;
 
     // First unpaused tick after a world attaches; links already transmitting then are "loaded", not "started".
@@ -108,6 +110,9 @@ internal static class LaserBeam
             Links.TryRemove(id, out _);
     }
 
+    // A link resumed from a save that cannot be powered straight away shuts down silently: no power-down sound on load.
+    internal static void MarkRestored(Guid id) => Restored[id] = Stopwatch.GetTimestamp();
+
     internal static bool IsVisible(Guid id) => Started.ContainsKey(id);
 
     // A pause removes the beam silently; the transmission resumes without a new start or stop.
@@ -123,7 +128,8 @@ internal static class LaserBeam
         Links.TryRemove(id, out var previous);
         if (Suspended.ContainsKey(id))
             return;
-        if (Started.TryRemove(id, out _) && previous is { IsObstruction: false })
+        bool quiet = Restored.TryGetValue(id, out long at) && Stopwatch.GetElapsedTime(at).TotalSeconds < RestoredQuietSeconds;
+        if (Started.TryRemove(id, out _) && previous is { IsObstruction: false } && !quiet)
             Enqueue(new Stop(id, previous.ServerScene, previous.Start, false, Stopwatch.GetTimestamp()));
     }
 
@@ -134,6 +140,7 @@ internal static class LaserBeam
         Suspended.Clear();
         Pending.Clear();
         Stops.Clear();
+        Restored.Clear();
         Volatile.Write(ref _runStart, 0);
     }
 

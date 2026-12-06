@@ -800,24 +800,28 @@ internal static class WirelessPairing
         };
     }
 
-    // Own icon set (24x24 outline shapes, stroke only) so nothing depends on the game font having the glyph.
+    // Tabler outline icons (MIT), 24x24 grid, 2 px round stroke: broadcast = transmitter, satellite = receiver,
+    // target = aimed, eye / eye-off = clear / blocked path, alert-triangle = problem. Drawn from paths so nothing
+    // depends on the game font having the glyph.
     private const string TxIcon = "M18.364 19.364a9 9 0 1 0 -12.728 0M15.536 16.536a5 5 0 1 0 -7.072 0M12 13m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0";
-    private const string RxIcon = "M18.364 4.636a9 9 0 1 1 -12.728 0M15.536 7.464a5 5 0 1 1 -7.072 0M12 11m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0";
-    private const string AimIcon = "M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M12 2v3M12 19v3M2 12h3M19 12h3";
+    private const string RxIcon = "M3.707 6.293l2.586 -2.586a1 1 0 0 1 1.414 0l5.586 5.586a1 1 0 0 1 0 1.414l-2.586 2.586a1 1 0 0 1 -1.414 0l-5.586 -5.586a1 1 0 0 1 0 -1.414zM6 10l-3 3l3 3l3 -3M10 6l3 -3l3 3l-3 3M12 12l1.5 1.5M14.5 17a2.5 2.5 0 0 0 2.5 -2.5M15 21a6 6 0 0 0 6 -6";
+    private const string AimIcon = "M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0";
     private const string EyeIcon = "M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6";
-    private const string EyeOffIcon = EyeIcon + "M3 3l18 18";
-    private const string WarnIcon = "M12 9v4M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.871l-8.106 -13.534a1.914 1.914 0 0 0 -3.274 0zM12 16h.01";
+    private const string EyeOffIcon = "M10.585 10.587a2 2 0 0 0 2.829 2.828M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87M3 3l18 18";
+    private const string WarnIcon = "M12 9v4M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0zM12 16h.01";
 
     private static readonly Dictionary<string, Geometry> Shapes = new();
     private static Geometry Shape(string data) => Shapes.TryGetValue(data, out var g) ? g : Shapes[data] = Geometry.Parse(data);
 
-    private static Avalonia.Controls.Shapes.Path Glyph(string data, double size, IBrush? stroke = null) => new()
+    // Path on the fixed 24x24 grid; Sized() scales grid and stroke together, as the icon font does.
+    private static Avalonia.Controls.Shapes.Path Glyph(string data, IBrush? stroke = null) => new()
     {
         Data = Shape(data), Stroke = stroke, StrokeThickness = 2, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
-        Width = size, Height = size, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center
+        Width = 24, Height = 24, Stretch = Stretch.None
     };
 
-    private static Avalonia.Controls.Shapes.Path Icon(bool transmitter, double size) => Glyph(transmitter ? TxIcon : RxIcon, size);
+    private static Viewbox Sized(Control glyph, double size) =>
+        new() { Width = size, Height = size, Child = glyph, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
 
     // A name that shrinks to the width it gets instead of running out of the panel.
     private static Viewbox Fit(TextBlock text) => new()
@@ -906,8 +910,8 @@ internal static class WirelessPairing
 
         // ---- header card
         var iconBox = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center };
-        var icon = Icon(true, 30);
-        iconBox.Child = icon;
+        var icon = Glyph(TxIcon);
+        iconBox.Child = Sized(icon, 30);
         var name = Text(bold: true);
         big.Add(name);
         var grid = Text(true, brush: Muted);
@@ -919,7 +923,7 @@ internal static class WirelessPairing
         header.Children.Add(headerText);
 
         // ---- partner line
-        var partnerIcon = Icon(false, 24);
+        var partnerIcon = Glyph(RxIcon);
         var partnerName = Text();
         var partnerGrid = Text(true, brush: Muted);
         var distance = Text(true, brush: Muted);
@@ -928,7 +932,7 @@ internal static class WirelessPairing
         Grid.SetColumn(partnerText, 1);
         Grid.SetColumn(distance, 2);
         distance.VerticalAlignment = VerticalAlignment.Center;
-        partnerLine.Children.Add(partnerIcon);
+        partnerLine.Children.Add(Sized(partnerIcon, 24));
         partnerLine.Children.Add(partnerText);
         partnerLine.Children.Add(distance);
         var partnerCard = new Border
@@ -1012,22 +1016,22 @@ internal static class WirelessPairing
         // ---- chips and problems
         var aim = Text(true);
         var path = Text(true);
-        var aimIcon = Glyph(AimIcon, 16);
-        var pathIcon = Glyph(EyeIcon, 16);
+        var aimIcon = Glyph(AimIcon);
+        var pathIcon = Glyph(EyeIcon);
         Border Chip(Control symbol, TextBlock text) => new()
         {
             Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Children = { symbol, text } },
             Padding = new Thickness(9, 4), CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 6, 0),
             Background = new SolidColorBrush(Color.Parse("#26FFFFFF"))
         };
-        var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0), Children = { Chip(aimIcon, aim), Chip(pathIcon, path) } };
+        var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0), Children = { Chip(Sized(aimIcon, 16), aim), Chip(Sized(pathIcon, 16), path) } };
         var problem = Text(true, brush: Red);
         problem.TextWrapping = TextWrapping.Wrap;
         var problemCard = new Border
         {
             Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(9, 7), CornerRadius = new CornerRadius(8),
             Background = new SolidColorBrush(Color.Parse("#3A1B1B")), IsVisible = false,
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Glyph(WarnIcon, 20, Red), problem } }
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Sized(Glyph(WarnIcon, Red), 20), problem } }
         };
 
         var panel = new StackPanel { IsVisible = false, Margin = new Thickness(0, 0, 0, 16) };
