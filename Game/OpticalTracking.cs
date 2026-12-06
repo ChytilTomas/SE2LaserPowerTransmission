@@ -92,6 +92,8 @@ internal static class OpticalTracking
     private static RenderSnapshot? _snapshot;
     private static readonly ConcurrentDictionary<CubeBlockComponent, AnimatedCollider> Colliders = new(ReferenceEqualityComparer.Instance);
     private static readonly ConcurrentDictionary<Guid, byte> MissingColliders = new();
+    private sealed class RequestCount { internal int Count; }
+    private static readonly ConditionalWeakTable<CubeBlockComponent, RequestCount> Requests = new();
 
     // Grid physics owns the block mapping. Use the same animated compound layout as a stock piston.
     private sealed class AnimatedCollider
@@ -173,6 +175,14 @@ internal static class OpticalTracking
             return;
         lock (Colliders)
         {
+            var requests = Requests.GetOrCreateValue(endpoint);
+            if (requests.Count++ < 4)
+            {
+                var frames = new System.Diagnostics.StackTrace(1, false).GetFrames();
+                var callers = string.Join(" < ", frames.Take(4).Select(f => f.GetMethod() is { } m ? $"{m.DeclaringType?.Name}.{m.Name}" : "?"));
+                Log.Write($"Optical collider request #{requests.Count} for {(GetMount(endpoint) == Tx ? "TX" : "RX")} from {callers}; " +
+                          $"{(Hooks.IsAudioClient(block.Scene) ? "CLIENT" : "server")} scene.");
+            }
             if (!Colliders.TryGetValue(endpoint, out var collider))
             {
                 var session = block.GetSession();
