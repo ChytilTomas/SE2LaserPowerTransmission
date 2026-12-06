@@ -23,12 +23,12 @@
         "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
       },
       {
-        "MaterialName": "PaintedMetalYellow",
-        "MaterialReference": "d74fe97a-dbf1-4b0f-8e1b-90f6fa3b1b27"
-      },
-      {
         "MaterialName": "LaserPowerCollectorGold",
         "MaterialReference": "52cd4ceb-b751-401d-a3a6-dd76696406cb"
+      },
+      {
+        "MaterialName": "PaintedMetalYellow",
+        "MaterialReference": "d74fe97a-dbf1-4b0f-8e1b-90f6fa3b1b27"
       },
       {
         "MaterialName": "Terminal",
@@ -44,8 +44,8 @@
           "PaintedMetalDarker",
           "Chrome",
           "PaintedMetalGrey",
-          "PaintedMetalYellow",
           "LaserPowerCollectorGold",
+          "PaintedMetalYellow",
           "Terminal"
         ],
         "Transformations": {

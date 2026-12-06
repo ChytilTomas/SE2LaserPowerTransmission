@@ -35,9 +35,10 @@ const barrel = [0,-1,0];
 const toGame = ([x,y,h]) => [x,-y,-h];
 const tau = Math.PI*2;
 
+let stage = 0;
 function mesh() {
   const faces = [];
-  const emit = (points, material, normals) => faces.push({points, material, normals});
+  const emit = (points, material, normals) => faces.push({points, material, normals, stage});
   function beveledBox([x,y,z], [width,depth,height], bevel, material) {
     const w=width/2, d=depth/2, h=height/2;
     const tiers = [[-h,bevel],[-h+bevel,0],[h-bevel,0],[h,bevel]]
@@ -98,25 +99,29 @@ function receiver(base,optics) {
   base.profile([0,0,0],up,[[-1.108,1.848],[-1.02,1.85],[-.95,1.71],[-.95,0]],shell);
   base.cylinder([0,0,-.92],up,.13,1.54,chrome);
   base.cylinder([0,0,-.83],up,.12,1.43,dark);
+  stage=2;
   for(let i=1;i<12;i++) {
     const a=i*tau/12, u=[Math.cos(a),Math.sin(a),0], v=cross(up,u);
     base.box([1.842*u[0],1.842*u[1],-1.095],[.04,.29,.118],grey,u,v);
     base.box([1.869*u[0],1.869*u[1],-1.09],[.015,.082,.035],yellow,u,v);
   }
+  stage=0;
   for(const x of [-1,1]){
     base.box([x*1.17,0,-.52],[.33,.75,.73],grey);
     base.cylinder([x*1.36,0,-.22],[x,0,0],.17,.30,dark,32,[0,1,0]);
     base.cylinder([x*1.44,0,-.22],[x,0,0],.10,.20,chrome,24,[0,1,0]);
   }
+  stage=2;
   // Match the transmitter's dark bezel, chrome frame and native terminal face.
   base.beveledBox([1.711,0,-1.04],[.179,.40,.366],.025,dark);
   base.beveledBox([1.809,0,-1.04],[.084,.348,.316],.016,chrome);
   base.box([1.852,0,-1.04],[.018,.295,.286],dark);
   base.faces.push({
-    material:'Terminal',
+    material:'Terminal', stage,
     points:[[1.862,-.129,-1.164],[1.862,.129,-1.164],[1.862,.129,-.916],[1.862,-.129,-.916]],
     uv:[[0,1],[1,1],[1,0],[0,0]]
   });
+  stage=1;
   const c=[0,0,.14];
   const a=.27, axis=[0,Math.sin(a),Math.cos(a)], v=cross(axis,xAxis);
   const pivot=sub(c,mul(axis,.42));
@@ -158,7 +163,7 @@ function receiver(base,optics) {
         const u=sub(uv[b],uv[0]), w=sub(uv[d],uv[0]);
         assert(u[0]*w[1]-u[1]*w[0]>0,'Collector UV winding');
       }
-      optics.faces.push({material:gold,points,normals,uv});
+      optics.faces.push({material:gold,points,normals,uv,stage});
     }
   }
   optics.profile(c,axis,[[-.268,.351],[-.247,.335],[-.247,.304],[-.273,.291]],chrome);
@@ -205,7 +210,7 @@ function half(faces,right) {
         if(normals) normals.push(unit(lerp(face.normals[i],face.normals[j],t)));
       }
     }
-    return points.length>=3 ? [{points,material:face.material,uv,normals}] : [];
+    return points.length>=3 ? [{points,material:face.material,uv,normals,stage:face.stage}] : [];
   });
 }
 
@@ -214,7 +219,7 @@ function fbx(groups) {
   const materials = [...new Set(groups.flatMap(g=>g.faces.map(f=>f.material)))];
   const data = (key, values) => `${key}: *${values.length} { a: ${values.map(v=>Number(v.toFixed(7))).join(',')} }`;
   const objects=[], links=[];
-  groups.forEach(({name,faces,pivot=[0,0,0],fracture,assembled},index)=>{
+  groups.forEach(({name,group,faces,pivot=[0,0,0],fracture,assembled},index)=>{
     const vertices=[], polygons=[], normals=[], uv=[], uvIndices=[], surface=[];
     for(const face of faces){
       for(let i=1;i<face.points.length-1;i++){
@@ -243,7 +248,7 @@ function fbx(groups) {
       LayerElementMaterial: 0 { Version: 101 Name: "" MappingInformationType: "ByPolygon" ReferenceInformationType: "IndexToDirect" ${data('Materials',surface)} }
       Layer: 0 { Version: 100 LayerElement: { Type: "LayerElementNormal" TypedIndex: 0 } LayerElement: { Type: "LayerElementUV" TypedIndex: 0 } LayerElement: { Type: "LayerElementMaterial" TypedIndex: 0 } }
     }`);
-    const prop=fracture?`Properties70: { P: "GROUP", "KString", "", "U", "${name}" }`:
+    const prop=fracture?`Properties70: { P: "GROUP", "KString", "", "U", "${group??name}" }`:
       assembled?`Properties70: { P: "Lcl Translation", "Lcl Translation", "", "A",${toGame(pivot).join(',')} }`:'';
     objects.push(`Model: ${m}, "Model::${name}", "Mesh" { Version: 232 ${prop} Shading: T Culling: "CullingOff" }`);
     links.push(`C: "OO",${g},${m}`, ...materials.map((_,i)=>`C: "OO",${100+i},${m}`), `C: "OO",${m},0`);
@@ -288,6 +293,7 @@ const stem=path.join(output,name);
 const original=path.join(source,asset,'RX',name+'.fbx.meta');
 const base=mesh(), optic=mesh(), yoke=mesh();
 const pivot=receiver(base,optic), raised=[0,0,3.95];
+stage=0;
 base.cylinder([0,0,.20],up,1.93,.67,shell);
 base.cylinder([0,0,1.156],up,.141,.71,chrome);
 yoke.beveledBox([0,0,-2.73],[5.16,.52,.17],.038,dark);
@@ -303,7 +309,7 @@ const groups=[
   ['',fbx([{name:name+'_Base',faces:base.faces}])],
   ['_Optics',fbx([{name:name+'_Optics',faces:optic.faces,pivot}])],
   ['_Yoke',fbx([{name:name+'_Yoke',faces:yoke.faces}])],
-  ['_Fractured',fbx([false,true].map((right,i)=>({name:'Fracture_0'+(i+1),faces:half(whole,right),fracture:true})))]
+  ['_Fractured',fbx([false,true].flatMap((right,i)=>[0,1,2].map(s=>({name:`Fracture_0${i+1}_S${s}`,group:'Fracture_0'+(i+1),faces:half(whole,right).filter(f=>f.stage===s),fracture:true})).filter(g=>g.faces.length)))]
 ];
 for(const [suffix,geometry] of groups) {
   const file=stem+suffix+'.fbx';
