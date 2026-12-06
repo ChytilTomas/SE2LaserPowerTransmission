@@ -33,10 +33,6 @@
       {
         "MaterialName": "Terminal",
         "MaterialReference": "60363146-c219-42d4-ba67-eceb934647ce"
-      },
-      {
-        "MaterialName": "EmissiveGreen",
-        "MaterialReference": "78f2cbaa-112e-4068-99e7-c146d4da58f2"
       }
     ],
     "MaterialStateOverrides": [],
@@ -50,8 +46,7 @@
           "PaintedMetalGrey",
           "Rubber",
           "LaserPowerCyanLens",
-          "Terminal",
-          "EmissiveGreen"
+          "Terminal"
         ],
         "Transformations": {
           "Translation": {

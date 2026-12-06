@@ -1,3 +1,4 @@
+#if WIRELESS_LINK
 using Keen.VRage.Library.Mathematics;
 using System.Text.Json;
 using Keen.VRage.DCS.Components;
@@ -26,20 +27,28 @@ using SE2Core;
 
 namespace SE2LaserPowerTransmission.Game;
 
-internal static class WirelessLink
+internal sealed class WirelessLink(Guid id)
 {
-    private static readonly Guid TransmitterDefinition = new("edf520bd-291f-536a-97f2-e3c45d32de24");
-    private static readonly Guid ReceiverDefinition = new("0ddc9465-7f9d-5805-9d07-634fb630aba8");
-    private static Edge? _active;
+    private static readonly Guid TransmitterDefinition = OpticalTracking.TxDefinition;
+    private static readonly Guid ReceiverDefinition = OpticalTracking.RxDefinition;
+    private static readonly Dictionary<Guid, WirelessLink> Links = new();
+    private static readonly Dictionary<Guid, WirelessPairing.Status> Statuses = new();
+    private static readonly Dictionary<Guid, PowerableBlockComponent> Endpoints = new();
+    private static readonly HashSet<Guid> Duplicates = new();
+    private static Session? _session;
     private static bool _connecting;
-    private static string? _status;
-    private static string? _lastDisconnect;
+    private Edge? _active;
+    private string? _lastDisconnect;
+    private string _status = "Paired";
+    private double _distance;
+    private string _alignment = "Unavailable";
+    private string _obstruction = "Not checked";
     private const int DefaultRangeMetres = 100;
     private const int MaximumRangeMetres = 50_000;
     private static int _rangeMetres = DefaultRangeMetres;
     private const int LongPathIntervalMs = 100;
-    private static PathCheck? _pathCheck;
-    private static SweepQueryHit? _loggedObstruction;
+    private PathCheck? _pathCheck;
+    private SweepQueryHit? _loggedObstruction;
 
     internal static void Declare(Feature feature)
     {
@@ -51,6 +60,7 @@ internal static class WirelessLink
             if (_rangeMetres is < 3 or > MaximumRangeMetres)
                 throw new InvalidOperationException("wireless.json maxRangeMetres must be between 3 and 50000.");
         }
+        WirelessPairing.Declare(feature);
         Log.Write($"Wireless maximum range: {_rangeMetres} m.");
         feature.Prefix(typeof(CubeBlockDefinition), "ComputeRecipeAmounts", typeof(WirelessLink),
             nameof(BeforeRecipeAmounts), args: [typeof(float)]);
@@ -68,14 +78,74 @@ internal static class WirelessLink
 
     internal static void Tick(Session server, bool paused)
     {
-        if (_active is { } previous && !ReferenceEquals(previous.Session, server))
+        if (!ReferenceEquals(_session, server))
         {
-            _active = null;
-            _lastDisconnect = "previous server session ended";
-            Log.Write($"Wireless graph link ended: {_lastDisconnect}.");
+            Links.Clear();
+            Statuses.Clear();
+            _session = server;
         }
+
+        Endpoints.Clear();
+        Duplicates.Clear();
+        foreach (var entity in server.GetEntitiesOfType<ConveyorComponent>())
+        {
+            if (entity.TryGet<FunctionalBlockComponent>() is not PowerableBlockComponent block ||
+                block.Grid is not { GridClosing: false } ||
+                !WirelessPairing.IsTx(block) && !WirelessPairing.IsRx(block))
+                continue;
+            var key = WirelessPairing.Id(block);
+            if (!Endpoints.TryAdd(key, block))
+                Duplicates.Add(key);
+        }
+        foreach (var duplicate in Duplicates)
+            Endpoints.Remove(duplicate);
+
+        WirelessPairing.ClearReleasedReservations(server, Endpoints.Values);
+        WirelessPairing.ReadRequests(server, Endpoints, Statuses, paused);
+
+        foreach (var (key, link) in Links)
+        {
+            if (!TryPair(key, out _, out _))
+            {
+                link.Disconnect("paired endpoint unavailable");
+                Links.Remove(key);
+                Statuses.Remove(key);
+            }
+        }
+
+        foreach (var key in Endpoints.Keys)
+        {
+            if (!TryPair(key, out var tx, out var rx))
+                continue;
+            if (!Links.TryGetValue(key, out var link))
+                Links.Add(key, link = new WirelessLink(key));
+            link.Update(server, tx, rx, paused);
+            Statuses[key] = new WirelessPairing.Status(link._status, link._distance, link._alignment, link._obstruction);
+        }
+        OpticalTracking.Publish(server.Scene, Endpoints.Values, paused);
+    }
+
+    private static bool TryPair(Guid key, out PowerableBlockComponent tx, out PowerableBlockComponent rx)
+    {
+        tx = rx = null!;
+        if (!Endpoints.TryGetValue(key, out var transmitter) || !WirelessPairing.IsTx(transmitter) ||
+            !Endpoints.TryGetValue(WirelessPairing.Peer(transmitter), out var receiver) ||
+            !WirelessPairing.IsRx(receiver) || WirelessPairing.Peer(receiver) != key)
+            return false;
+        tx = transmitter;
+        rx = receiver;
+        return true;
+    }
+
+    private void Update(Session server, PowerableBlockComponent tx, PowerableBlockComponent rx, bool paused)
+    {
+        if (_active is { } previous &&
+            (!ReferenceEquals(previous.TxBlock, tx.Entity) || !ReferenceEquals(previous.RxBlock, rx.Entity)))
+            Disconnect("pair changed");
+        _distance = Distance(tx, rx);
+        _alignment = "Unavailable";
+        _obstruction = "Not checked";
         if (paused) { Wait("simulation paused"); return; }
-        if (!TryFind(server, out var tx, out var rx)) { Wait("need one transmitter and one receiver (dedicated blocks or named LPT TX/LPT RX sorters)"); return; }
         if (!tx.Enabled) { Wait("LPT TX switched off"); return; }
         if (!rx.Enabled) { Wait("LPT RX switched off"); return; }
         if (!tx.Functional || !rx.Functional) { Wait("an endpoint is incomplete or damaged"); return; }
@@ -86,9 +156,8 @@ internal static class WirelessLink
         { Wait("endpoints must be on two separate native static grids"); return; }
         if (server.TryGet<IGameMode>() is not { } mode || !mode.IsSurvival(tx.Entity) || !mode.IsSurvival(rx.Entity))
         { Wait("endpoints require Survival"); return; }
-        if (txGrid.Entity.TryGet<OwnershipComponent>() is not { } owner || !owner.Owner.IsValid() ||
-            rxGrid.Entity.TryGet<OwnershipComponent>() is not { } rxOwner || !owner.Owner.Equals(rxOwner.Owner) ||
-            HasConflictingOwner(tx, owner.Owner) || HasConflictingOwner(rx, owner.Owner))
+        var owner = WirelessPairing.Owner(tx);
+        if (!owner.IsValid() || !owner.Equals(WirelessPairing.Owner(rx)))
         { Wait("endpoint grids need the same valid owner and no conflicting block owner"); return; }
         foreach (var grid in txGrid.GetAllGridsInShip())
         {
@@ -97,7 +166,7 @@ internal static class WirelessLink
         }
         if (rx.Entity.TryGet<MechanicalConveyorComponent>() is not null)
         { Wait("LPT RX has a mechanical conveyor component"); return; }
-        if (TransmitterRejection(tx, owner.Owner) is { } rejection)
+        if (TransmitterRejection(tx, owner) is { } rejection)
         { Wait(rejection); return; }
         if (txGrid.Entity.TryGet<ConveyorSystemComponent>() is not { } txSystem ||
             rxGrid.Entity.TryGet<ConveyorSystemComponent>() is not { } rxSystem ||
@@ -106,29 +175,42 @@ internal static class WirelessLink
 
         var start = EndpointPosition(tx, TransmitterDefinition);
         var end = EndpointPosition(rx, ReceiverDefinition);
-        var distance = (end - start).Length();
-        if (!double.IsFinite(distance) || distance < 3 || distance > _rangeMetres)
-        { Wait($"endpoint distance is outside 3–{_rangeMetres} m"); return; }
+        if (!double.IsFinite(_distance) || _distance < 3)
+        { Wait("endpoint blocks must be at least 3 m apart"); return; }
+        var trackingWait = OpticalTracking.Advance(tx, rx, ref start, ref end);
+        _alignment = trackingWait ?? "Aligned";
+        var distance = _distance = (end - start).Length();
+        if (!double.IsFinite(distance) || distance <= .001 || distance > _rangeMetres)
+        { Wait($"optical path must be positive and within {_rangeMetres} m"); return; }
         if (!CheckPath(server, tx, rx, txGrid, rxGrid, start, end, distance, out var obstruction))
         {
-            Wait(obstruction.HasValue ? "line of sight obstructed" : "line-of-sight query unavailable", retainPathCheck: true);
+            _obstruction = obstruction.HasValue ? "Blocked" : "Query unavailable";
+            Wait(trackingWait ?? (obstruction.HasValue ? "line of sight obstructed" : "line-of-sight query unavailable"),
+                retainPathCheck: true);
+            if (trackingWait is not null)
+            {
+                LaserBeam.Hide(id);
+                return;
+            }
             if (obstruction is { } hit)
             {
                 LogObstruction(server, txGrid, rxGrid, start, end, hit);
                 if (hit.Position != start)
-                    LaserBeam.Publish(server.Scene, start, hit.Position, 0m, 0m, isObstruction: true);
+                    LaserBeam.Publish(id, server.Scene, start, hit.Position, 0m, 0m, isObstruction: true);
                 else
-                    LaserBeam.Hide();
+                    LaserBeam.Hide(id);
             }
             else
             {
                 _loggedObstruction = null;
-                LaserBeam.Hide();
+                LaserBeam.Hide(id);
             }
             return;
         }
 
         _loggedObstruction = null;
+        _obstruction = "Clear";
+        if (trackingWait is not null) { Wait(trackingWait); return; }
         var wanted = new Edge(server, txSystem, a, rxSystem, b, tx.Entity, rx.Entity);
         if (_active is not null && _active != wanted)
             Disconnect("selected endpoint or conveyor node changed");
@@ -154,10 +236,15 @@ internal static class WirelessLink
         }
         if (_active != wanted)
         {
-            if (txSystem.GetConnectedSystems().Count != 1 || rxSystem.GetConnectedSystems().Contains(txSystem) ||
+            var txNetwork = txSystem.GetConnectedSystems();
+            var rxNetwork = rxSystem.GetConnectedSystems();
+            if (txNetwork.Count != 1 || rxNetwork.Contains(txSystem) ||
                 txSystem.ConveyorGraph.GetNode(a).LinkDecoration.HasValue ||
                 rxSystem.ConveyorGraph.GetNode(b).LinkDecoration.HasValue)
             { Wait("endpoint node already linked or grids already share stock conveyor connectivity"); return; }
+            if (Links.Values.Any(other => other._active is { } edge &&
+                (txNetwork.Contains(edge.Tx) || rxNetwork.Contains(edge.Tx))))
+            { Wait("resource network already has a wireless link"); return; }
             _connecting = true;
             try
             {
@@ -170,52 +257,19 @@ internal static class WirelessLink
             finally { _connecting = false; }
         }
         // These effects indicate connectivity. The shared distributor does not expose per-edge watts.
-        _status = null;
-        LaserBeam.Publish(server.Scene, start, end, 1m, 1m);
+        _status = "Connected";
+        LaserBeam.Publish(id, server.Scene, start, end, 1m, 1m);
     }
 
-    private static Vector3D EndpointPosition(PowerableBlockComponent block, Guid dedicatedDefinition) =>
+    private static Vector3D EndpointPosition(FunctionalBlockComponent block, Guid dedicatedDefinition) =>
         block.Definition.Guid == dedicatedDefinition ? block.Data.GetWorldTransform().Position
             : block.Grid.GetWorldTransform(block.GetFirstOccupiedCell()).Position;
 
-    private static bool TryFind(Session server, out PowerableBlockComponent tx, out PowerableBlockComponent rx)
-    {
-        tx = rx = null!;
-        PowerableBlockComponent? legacyTx = null, legacyRx = null;
-        int legacyTxCount = 0, legacyRxCount = 0;
-        foreach (var entity in server.GetEntitiesOfType<ConveyorComponent>())
-        {
-            if (entity.TryGet<FunctionalBlockComponent>() is not PowerableBlockComponent block)
-                continue;
-            if (block.Definition.Guid == TransmitterDefinition)
-            {
-                if (tx is not null)
-                    return false;
-                tx = block;
-            }
-            else if (block.Definition.Guid == ReceiverDefinition)
-            {
-                if (rx is not null)
-                    return false;
-                rx = block;
-            }
-            else if (block.DisplayName.RawText == "LPT TX")
-            {
-                legacyTx = block;
-                legacyTxCount++;
-            }
-            else if (block.DisplayName.RawText == "LPT RX")
-            {
-                legacyRx = block;
-                legacyRxCount++;
-            }
-        }
-        tx ??= legacyTxCount == 1 ? legacyTx! : null!;
-        rx ??= legacyRxCount == 1 ? legacyRx! : null!;
-        return tx is not null && rx is not null;
-    }
+    internal static double Distance(FunctionalBlockComponent a, FunctionalBlockComponent b) =>
+        (EndpointPosition(a, a.Definition.Guid == TransmitterDefinition ? TransmitterDefinition : ReceiverDefinition) -
+         EndpointPosition(b, b.Definition.Guid == TransmitterDefinition ? TransmitterDefinition : ReceiverDefinition)).Length();
 
-    private static bool CheckPath(Session server, FunctionalBlockComponent tx, FunctionalBlockComponent rx,
+    private bool CheckPath(Session server, FunctionalBlockComponent tx, FunctionalBlockComponent rx,
         CubeGridComponent txGrid, CubeGridComponent rxGrid, Vector3D start, Vector3D end, double distance,
         out SweepQueryHit? obstruction)
     {
@@ -242,7 +296,7 @@ internal static class WirelessLink
     private readonly record struct PathCheck(Session Session, Entity Tx, Entity Rx, Vector3D Start, Vector3D End,
         long NextSample, bool Clear, SweepQueryHit? Obstruction);
 
-    private static void LogObstruction(Session server, CubeGridComponent txGrid, CubeGridComponent rxGrid,
+    private void LogObstruction(Session server, CubeGridComponent txGrid, CubeGridComponent rxGrid,
         Vector3D start, Vector3D end, SweepQueryHit hit)
     {
         if (_loggedObstruction is { } previous && previous.Body == hit.Body &&
@@ -266,9 +320,6 @@ internal static class WirelessLink
         Log.Write(FormattableString.Invariant(
             $"Wireless obstruction: entity={entity?.DEntity}, type={type}, body={hit.Body}, subCollider={hit.SubCollider}, position={position}, from TX={(hit.Position - start).Length():F3} m, from RX={(hit.Position - end).Length():F3} m, ray length={(end - start).Length():F3} m, fraction={hit.Fraction:G9}, inside={hit.IsInsideHit()}."));
     }
-
-    private static bool HasConflictingOwner(FunctionalBlockComponent block, IdentityId owner) =>
-        block.Entity.TryGet<OwnershipComponent>() is { } explicitOwner && !owner.Equals(explicitOwner.Owner);
 
     private static string? TransmitterRejection(FunctionalBlockComponent tx, IdentityId owner)
     {
@@ -339,12 +390,30 @@ internal static class WirelessLink
             system.ConveyorGraph.TryGetNodeIndex(conveyor.DEntity, 0, out node);
     }
 
+    internal static void EndpointClosing(Session server, Entity block)
+    {
+        if (!server.Scene.IsCurrentThreadDCS() || !ReferenceEquals(_session, server))
+            return;
+        foreach (var link in Links.Values)
+        {
+            if (link._active is { } edge &&
+                (ReferenceEquals(edge.TxBlock, block) || ReferenceEquals(edge.RxBlock, block)))
+                link.Disconnect("endpoint permanently removed");
+        }
+    }
+
     private static void BeforeBlocksChanged(ConveyorSystemComponent __instance, CubeGridComponent.BlocksChangedArgs blocks)
+    {
+        foreach (var link in Links.Values)
+            link.BlocksChanged(__instance, blocks);
+    }
+
+    private void BlocksChanged(ConveyorSystemComponent system, CubeGridComponent.BlocksChangedArgs blocks)
     {
         if (_active is not { } edge)
             return;
-        bool transmitter = ReferenceEquals(edge.Tx, __instance);
-        if (!transmitter && !ReferenceEquals(edge.Rx, __instance))
+        bool transmitter = ReferenceEquals(edge.Tx, system);
+        if (!transmitter && !ReferenceEquals(edge.Rx, system))
             return;
 
         foreach (var block in blocks.RemovedBlocks)
@@ -366,22 +435,40 @@ internal static class WirelessLink
 
     private static void BeforeGridConnection(CubeGridComponent gridThis, CubeGridComponent gridOther, bool connected)
     {
-        if (connected && !ReferenceEquals(gridThis, gridOther) && _active is { } edge &&
-            (ReferenceEquals(edge.Tx.Entity, gridThis.Entity) || ReferenceEquals(edge.Tx.Entity, gridOther.Entity)))
-            Disconnect("stock grid attachment involves the transmitter");
+        if (!connected || ReferenceEquals(gridThis, gridOther))
+            return;
+        foreach (var link in Links.Values)
+        {
+            if (link._active is { } edge &&
+                (ReferenceEquals(edge.Tx.Entity, gridThis.Entity) || ReferenceEquals(edge.Tx.Entity, gridOther.Entity)))
+                link.Disconnect("stock grid attachment involves the transmitter");
+        }
     }
 
     private static void BeforeStockLink(ConveyorSystemComponent systemFirst, int nodeIdxFirst,
         ConveyorSystemComponent systemSecond, int nodeIdxSecond)
     {
-        if (!_connecting && _active is { } edge &&
-            (ReferenceEquals(edge.Tx, systemFirst) || ReferenceEquals(edge.Tx, systemSecond) ||
-             ReferenceEquals(edge.Rx, systemFirst) && edge.B == nodeIdxFirst ||
-             ReferenceEquals(edge.Rx, systemSecond) && edge.B == nodeIdxSecond))
-            Disconnect("stock conveyor link involves the transmitter or the wireless receiver node");
+        if (_connecting || Links.Count == 0)
+            return;
+        var firstNetwork = systemFirst.GetConnectedSystems();
+        var secondNetwork = systemSecond.GetConnectedSystems();
+        bool merge = !firstNetwork.Contains(systemSecond);
+        bool hasFirst = merge && Links.Values.Any(link => link._active is { } edge && firstNetwork.Contains(edge.Tx));
+        bool hasSecond = merge && Links.Values.Any(link => link._active is { } edge && secondNetwork.Contains(edge.Tx));
+        foreach (var link in Links.Values)
+        {
+            if (link._active is not { } edge)
+                continue;
+            if (ReferenceEquals(edge.Tx, systemFirst) || ReferenceEquals(edge.Tx, systemSecond) ||
+                ReferenceEquals(edge.Rx, systemFirst) && edge.B == nodeIdxFirst ||
+                ReferenceEquals(edge.Rx, systemSecond) && edge.B == nodeIdxSecond)
+                link.Disconnect("stock conveyor link involves the transmitter or the wireless receiver node");
+            else if (hasFirst && hasSecond && secondNetwork.Contains(edge.Tx))
+                link.Disconnect("stock connection would join two wireless links");
+        }
     }
 
-    private static void Wait(string reason, bool retainPathCheck = false)
+    private void Wait(string reason, bool retainPathCheck = false)
     {
         Disconnect(reason, retainPathCheck);
         if (_status == reason)
@@ -390,22 +477,22 @@ internal static class WirelessLink
         Log.Write($"Wireless link waiting: {reason}.");
     }
 
-    private static void Disconnect(string reason, bool retainPathCheck = false)
+    private void Disconnect(string reason, bool retainPathCheck = false)
     {
         if (!retainPathCheck)
         {
             _pathCheck = null;
             _loggedObstruction = null;
-            LaserBeam.Hide();
+            LaserBeam.Hide(id);
         }
         if (_active is not { } edge)
             return;
         bool removed = ConveyorSystemComponent.TryUnlinkConveyors(edge.Tx, edge.A, edge.Rx, edge.B);
         _lastDisconnect = reason;
         _active = null;
-        LinkAudio.Stop();
         Log.Write($"Wireless graph link disconnected: {reason}; native edge removed={removed}.");
     }
 
     private sealed record Edge(Session Session, ConveyorSystemComponent Tx, int A, ConveyorSystemComponent Rx, int B, Entity TxBlock, Entity RxBlock);
 }
+#endif

@@ -32,6 +32,7 @@ internal static class Hooks
         var electrical = Feature.Define("Wireless native link", feature =>
         {
             WirelessLink.Declare(feature);
+            OpticalTracking.Declare(feature);
             feature.Postfix(typeof(Scene), "Tick", typeof(Hooks), nameof(AfterSceneTick), args: [typeof(bool)]);
         });
 #else
@@ -96,11 +97,18 @@ internal static class Hooks
 #else
         Volatile.Write(ref _serverPause, null);
 #endif
+#if WIRELESS_LINK
+        OpticalTracking.Reset();
+#endif
         LaserBeam.Hide();
         LinkAudio.Stop();
     }
 
     public static bool IsAudioClient(Scene scene) => ReferenceEquals(Volatile.Read(ref _clientSession)?.Scene, scene);
+
+    public static bool IsOpticsClient(Scene clientScene, Scene serverScene) =>
+        ReferenceEquals(Volatile.Read(ref _clientSession)?.Scene, clientScene) &&
+        ReferenceEquals(Volatile.Read(ref _serverPause)?.Scene, serverScene);
 
     public static bool IsBeamClient(Scene clientScene, Scene serverScene) =>
         ReferenceEquals(Volatile.Read(ref _clientSession)?.Scene, clientScene) &&
@@ -120,6 +128,10 @@ internal static class Hooks
 #if !NATIVE_CONSUMER_TRACE
     private static void AfterSceneTick(Scene __instance)
     {
+#if WIRELESS_LINK
+        if (IsAudioClient(__instance) && __instance.IsCurrentThreadDCS())
+            OpticalTracking.UpdateClientColliders(__instance);
+#endif
         var pause = Volatile.Read(ref _serverPause);
         if (pause is not null && ReferenceEquals(__instance, pause.Scene) &&
             __instance.UserObject is Session server && !server.IsUnloading && __instance.IsCurrentThreadDCS())

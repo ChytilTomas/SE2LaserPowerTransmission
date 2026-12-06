@@ -1,4 +1,5 @@
 #if WIRELESS_LINK
+using System.Collections.Concurrent;
 using Keen.Game2.Client.GameSystems.CameraSystems;
 using Keen.Game2.Client.GameSystems.PlayerControl;
 using Keen.VRage.DCS.Components;
@@ -13,6 +14,24 @@ namespace SE2LaserPowerTransmission.Game;
 internal static class LaserBeam
 {
     internal sealed record Link(Scene ServerScene, Vector3D Start, Vector3D End, float DeliveredMW, float InputMW, bool IsObstruction);
+#if WIRELESS_LINK
+    private static readonly ConcurrentDictionary<Guid, Link> Links = new();
+    internal static IReadOnlyCollection<KeyValuePair<Guid, Link>> CurrentLinks => Links.ToArray();
+
+    public static void Publish(Scene scene, Vector3D start, Vector3D end, decimal deliveredMW, decimal inputMW) =>
+        Publish(Guid.Empty, scene, start, end, deliveredMW, inputMW);
+
+    internal static void Publish(Guid id, Scene scene, Vector3D start, Vector3D end, decimal deliveredMW,
+        decimal inputMW, bool isObstruction = false)
+    {
+        var link = new Link(scene, start, end, (float)deliveredMW, (float)inputMW, isObstruction);
+        if (!Links.TryGetValue(id, out var current) || current != link)
+            Links[id] = link;
+    }
+
+    internal static void Hide(Guid id) => Links.TryRemove(id, out _);
+    public static void Hide() => Links.Clear();
+#else
     private static Link? _active;
     internal static Link? Current => Volatile.Read(ref _active) is { IsObstruction: false } link ? link : null;
 
@@ -34,19 +53,27 @@ internal static class LaserBeam
             Volatile.Write(ref _active, null);
     }
 
+#endif
+
     public static void AfterUpdateTransform(UI3DSessionComponent __instance
 #if WIRELESS_LINK
         , RenderContracts ____renderContracts, ClientPlayersSessionComponent ____players
 #endif
     )
     {
-        var link = Volatile.Read(ref _active);
-        bool visible = link is not null && Hooks.IsBeamClient(__instance.Entity.Scene, link.ServerScene);
-        if (!visible || link is null)
-            return;
-
-        var delta = link.End - link.Start;
 #if WIRELESS_LINK
+        OpticalTracking.Render(__instance.Entity.Scene, ____renderContracts);
+        foreach (var link in Links.Values)
+        {
+            if (Hooks.IsBeamClient(__instance.Entity.Scene, link.ServerScene))
+                DrawLink(__instance, ____renderContracts, ____players, link);
+        }
+    }
+
+    private static void DrawLink(UI3DSessionComponent __instance, RenderContracts ____renderContracts,
+        ClientPlayersSessionComponent ____players, Link link)
+    {
+        var delta = link.End - link.Start;
         if (link.IsObstruction)
         {
             if (Vector3D.Cross(delta, (link.Start + link.End) * 0.5 - __instance.CameraTransform).LengthSquared() >= 1e-10)
@@ -103,6 +130,10 @@ internal static class LaserBeam
         ribbon.Draw(__instance, new ColorSRGB(tint, 0.19f * glow), Math.Max(style.CoreWidth, 0.31f * style.GlowWidth));
         ribbon.Draw(__instance, CleanBeamSettings.CoreColor, style.CoreWidth);
 #else
+        var link = Volatile.Read(ref _active);
+        if (link is null || !Hooks.IsBeamClient(__instance.Entity.Scene, link.ServerScene))
+            return;
+        var delta = link.End - link.Start;
         // The game builds a camera-facing ribbon. Looking exactly along it has no usable normal.
         if (Vector3D.Cross(delta, (link.Start + link.End) * 0.5 - __instance.CameraTransform).LengthSquared() < 1e-10)
             return;

@@ -18,8 +18,12 @@ internal static class LinkAudio
     private sealed record Endpoint(string Event, float RangeMetres, float Volume, float LowPitch, float HighPitch);
     private sealed record Settings(Endpoint Transmitter, Endpoint Receiver, float SmoothingSeconds, float FadeOutSeconds);
     private static readonly object Gate = new();
+#if WIRELESS_LINK
+    private static readonly Dictionary<Guid, (Voice Transmitter, Voice Receiver)> Voices = new();
+#else
     private static readonly Voice Transmitter = new();
     private static readonly Voice Receiver = new();
+#endif
     private static Settings? _settings;
     private static FieldInfo? _nativeInstance;
     private static Scene? _scene;
@@ -79,6 +83,32 @@ internal static class LinkAudio
             _lastTick = now;
             try
             {
+#if WIRELESS_LINK
+                var links = LaserBeam.CurrentLinks;
+                foreach (var (id, link) in links)
+                {
+                    if (link.IsObstruction || !Hooks.IsBeamClient(__instance, link.ServerScene))
+                        continue;
+                    if (!Voices.TryGetValue(id, out var voices))
+                        Voices.Add(id, voices = (new Voice(), new Voice()));
+                    voices.Transmitter.Update(manager, settings.Transmitter, link.Start, link.InputMW, elapsed, settings);
+                    voices.Receiver.Update(manager, settings.Receiver, link.End, link.DeliveredMW, elapsed, settings);
+                }
+                foreach (var (id, voices) in Voices)
+                {
+                    if (links.Any(item => item.Key == id && !item.Value.IsObstruction &&
+                        Hooks.IsBeamClient(__instance, item.Value.ServerScene)))
+                        continue;
+                    voices.Transmitter.Update(manager, settings.Transmitter, default, 0f, elapsed, settings);
+                    voices.Receiver.Update(manager, settings.Receiver, default, 0f, elapsed, settings);
+                    if (voices.Transmitter.IsQuiet && voices.Receiver.IsQuiet)
+                    {
+                        voices.Transmitter.Reset();
+                        voices.Receiver.Reset();
+                        Voices.Remove(id);
+                    }
+                }
+#else
                 var link = LaserBeam.Current;
                 if (link is null || !Hooks.IsBeamClient(__instance, link.ServerScene))
                 {
@@ -89,6 +119,7 @@ internal static class LinkAudio
 
                 Transmitter.Update(manager, settings.Transmitter, link.Start, link.InputMW, elapsed, settings);
                 Receiver.Update(manager, settings.Receiver, link.End, link.DeliveredMW, elapsed, settings);
+#endif
             }
             catch
             {
@@ -106,8 +137,17 @@ internal static class LinkAudio
 
     private static void Clear()
     {
+#if WIRELESS_LINK
+        foreach (var voices in Voices.Values)
+        {
+            voices.Transmitter.Reset();
+            voices.Receiver.Reset();
+        }
+        Voices.Clear();
+#else
         Transmitter.Reset();
         Receiver.Reset();
+#endif
         _scene = null;
         _lastTick = 0;
     }
@@ -121,6 +161,8 @@ internal static class LinkAudio
         private bool _usable;
         private float _volume;
         private float _pitch;
+
+        public bool IsQuiet => _voice is null;
 
         public void Update(IAudioManager manager, Endpoint config, Vector3D position,
             float powerMW, float elapsed, Settings settings)

@@ -148,14 +148,14 @@ function transmitter(base, optics) {
     optics.cylinder([x*1.03,.86,.27],barrel,1.68,.37,shell);
     optics.cylinder([x*1.03,.002,.27],barrel,.085,.29,grey);
     optics.cylinder([x*1.03,-.05,.27],barrel,.035,.09,'EmissiveGreen',16);
-    const axis=[x,0,0], u=[0,1,0], joint=[x*1.26,.22,.51];
+    const axis=[x,0,0], u=[0,1,0], joint=[x*1.26,0,.63];
     optics.profile(joint,axis,[[-.125,0],[-.125,.38],[-.092,.44],[.056,.44],[.097,.41],[.097,.35]],grey,32,0,tau,u);
     optics.profile(joint,axis,[[.097,.35],[.118,.332],[.118,.272],[.071,.254]],chrome,32,0,tau,u);
     optics.cylinder(add(joint,mul(axis,.073)),axis,.05,.251,dark,28,u);
     optics.cylinder(add(joint,mul(axis,.104)),axis,.037,.14,chrome,12,u);
     for(let i=0;i<8;i++){
       const a=i*tau/8;
-      optics.cylinder([x*1.36,.22+.372*Math.cos(a),.51+.372*Math.sin(a)],axis,.035,.034,dark,6,u);
+      optics.cylinder([x*1.36,.372*Math.cos(a),.63+.372*Math.sin(a)],axis,.035,.034,dark,6,u);
     }
     optics.beveledBox([x*.79,.28,1.38],[.13,.51,.32],.023,grey);
     for(let i=0;i<3;i++){
@@ -234,25 +234,46 @@ function meta(template, file, id) {
 const name='LaserPowerTX';
 const stem=path.join(output,name);
 const original=path.join(source,asset,'TX',name+'.fbx.meta');
-const base=mesh(), optic=mesh();
-const pivot=transmitter(base,optic), whole=[...base.faces,...optic.faces];
-assert(whole.every(f=>f.points.every(p=>p.every(v=>Number.isFinite(v)&&Math.abs(v)<=2.5+1e-7))), 'TX envelope');
+const base=mesh(), optic=mesh(), yoke=mesh();
+const pivot=transmitter(base,optic), raised=[0,0,2.70];
+base.cylinder([0,0,.085],up,.21,.76,grey);
+base.cylinder([0,0,.185],up,.070,.71,chrome);
+yoke.beveledBox([0,0,-2.49],[3.18,.54,.17],.038,dark);
+for(const side of [-1,1]){
+  yoke.beveledBox([side*1.535,0,-1.23],[.17,.54,2.54],.035,shell);
+  yoke.cylinder([side*1.56,0,0],[side,0,0],.22,.291,grey,32,[0,1,0]);
+  yoke.cylinder([side*1.426,0,0],[side,0,0],.15,.117,chrome,24,[0,1,0]);
+}
+const move=(face,offset)=>({...face,points:face.points.map(point=>add(point,offset))});
+const whole=[...base.faces,...optic.faces.map(face=>move(face,sub(raised,pivot))),...yoke.faces.map(face=>move(face,raised))];
+assert(base.faces.every(f=>f.points.every(p=>p.every(v=>Number.isFinite(v)&&Math.abs(v)<=2.5+1e-7))), 'TX base envelope');
 const groups=[
-  ['',fbx([{name:name+'_Base',faces:base.faces},{name:name+'_Optics',faces:optic.faces,pivot,assembled:true}])],
+  ['',fbx([{name:name+'_Base',faces:base.faces}])],
   ['_Optics',fbx([{name:name+'_Optics',faces:optic.faces,pivot}])],
+  ['_Yoke',fbx([{name:name+'_Yoke',faces:yoke.faces}])],
   ['_Fractured',fbx([false,true].map((right,i)=>({name:'Fracture_0'+(i+1),faces:half(whole,right),fracture:true})))]
 ];
 for(const [suffix,geometry] of groups) {
   const file=stem+suffix+'.fbx';
-  const id=read(file+'.meta').$Value.AssetID;
+  const id=suffix==='_Yoke'?'aec5b60a-b24f-4472-ad6d-f5e47265084f':read(file+'.meta').$Value.AssetID;
   fs.writeFileSync(file,geometry.contents);
   meta(original,file,id);
-  if(suffix==='_Optics') continue;
-  const modelFile=stem+suffix+'.model', doc=read(modelFile);
+
+  const part=suffix==='_Optics'||suffix==='_Yoke';
+  const modelFile=stem+suffix+'.model', doc=read(part?stem+'.model':modelFile);
+  if(part){
+    const model=doc.$Value;
+    model.SuggestedModelSize=null;
+    model.CollisionShapesAsset={AssetReference:null,GroupsByFracture:[],GeneratePreciseCollider:true};
+    model.GeometryAssets[0].AssetReference='{G}'+id;
+    model.GeometryAssets[0].Transformations.Translation={X:0,Y:0,Z:0};
+  }
   doc.$Value.GeometryAssets[0].UsedMaterials=geometry.materials;
   doc.$Value.MaterialAssignments=geometry.materials.map(MaterialName=>({MaterialName,MaterialReference:refs[MaterialName]}));
   write(modelFile,doc);
-  meta(modelFile+'.meta',modelFile,read(modelFile+'.meta').$Value.AssetID);
+  if(suffix==='_Optics') meta(original,modelFile,'dc09351e-a09a-4498-86b4-7acb4b1f307f');
+  else if(suffix==='_Yoke') meta(original,modelFile,'75cf95d3-bc7c-46c8-a422-34379e23ee30');
+  else meta(modelFile+'.meta',modelFile,read(modelFile+'.meta').$Value.AssetID);
 }
 
 const battery = read(path.join(vanilla,'Blocks/Batteries/Battery/250/Battery250_BlockModelDefinition.partialdef'));

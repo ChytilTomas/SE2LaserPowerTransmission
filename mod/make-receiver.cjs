@@ -117,8 +117,9 @@ function receiver(base,optics) {
     points:[[1.862,-.129,-1.164],[1.862,.129,-1.164],[1.862,.129,-.916],[1.862,-.129,-.916]],
     uv:[[0,1],[1,1],[1,0],[0,0]]
   });
-  const pivot=[0,0,-.22], c=[0,0,.14];
+  const c=[0,0,.14];
   const a=.27, axis=[0,Math.sin(a),Math.cos(a)], v=cross(axis,xAxis);
+  const pivot=sub(c,mul(axis,.42));
   const point=(x,y,h)=>add(c,add([x,0,0],add(mul(v,y),mul(axis,h))));
   optics.profile(c,axis,[[-.56,0],[-.56,1.14],[-.32,1.83],[-.17,2.26],[-.09,2.34]],dark);
   optics.profile(c,axis,[[-.09,2.34],[-.016,2.34],[.003,2.327]],grey);
@@ -177,6 +178,10 @@ function receiver(base,optics) {
     for(const offset of [-.077,0,.077]){
       optics.rod(add(at(.18,.434),mul(tangent,offset)),add(at(2.27,.259),mul(tangent,offset)),.025,chrome);
     }
+  }
+  for(const side of [-1,1]){
+    optics.rod(add(pivot,[side*2.35,0,0]),point(side*2.20,0,-.115),.125,grey,16);
+    optics.cylinder(add(pivot,[side*2.407,0,0]),[side,0,0],.105,.171,chrome,24,[0,1,0]);
   }
   return pivot;
 }
@@ -281,25 +286,46 @@ meta(path.join(source,asset,'RX/LaserPowerRX.fbx.meta'),collectorFile,refs[gold]
 const name='LaserPowerRX';
 const stem=path.join(output,name);
 const original=path.join(source,asset,'RX',name+'.fbx.meta');
-const base=mesh(), optic=mesh();
-const pivot=receiver(base,optic), whole=[...base.faces,...optic.faces];
-assert(whole.every(f=>f.points.every(p=>p.every((v,i)=>Number.isFinite(v)&&Math.abs(v)<=(i===2?1.25:2.5)+1e-7))), 'RX envelope');
+const base=mesh(), optic=mesh(), yoke=mesh();
+const pivot=receiver(base,optic), raised=[0,0,3.95];
+base.cylinder([0,0,.20],up,1.93,.67,shell);
+base.cylinder([0,0,1.156],up,.141,.71,chrome);
+yoke.beveledBox([0,0,-2.73],[5.16,.52,.17],.038,dark);
+for(const side of [-1,1]){
+  yoke.beveledBox([side*2.576,0,-1.346],[.15,.52,2.76],.033,shell);
+  yoke.cylinder([side*2.60,0,0],[side,0,0],.195,.268,grey,32,[0,1,0]);
+  yoke.cylinder([side*2.505,0,0],[side,0,0],.17,.12,chrome,24,[0,1,0]);
+}
+const move=(face,offset)=>({...face,points:face.points.map(point=>add(point,offset))});
+const whole=[...base.faces,...optic.faces.map(face=>move(face,sub(raised,pivot))),...yoke.faces.map(face=>move(face,raised))];
+assert(base.faces.every(f=>f.points.every(p=>p.every((v,i)=>Number.isFinite(v)&&Math.abs(v)<=(i===2?1.25:2.5)+1e-7))), 'RX base envelope');
 const groups=[
-  ['',fbx([{name:name+'_Base',faces:base.faces},{name:name+'_Optics',faces:optic.faces,pivot,assembled:true}])],
+  ['',fbx([{name:name+'_Base',faces:base.faces}])],
   ['_Optics',fbx([{name:name+'_Optics',faces:optic.faces,pivot}])],
+  ['_Yoke',fbx([{name:name+'_Yoke',faces:yoke.faces}])],
   ['_Fractured',fbx([false,true].map((right,i)=>({name:'Fracture_0'+(i+1),faces:half(whole,right),fracture:true})))]
 ];
 for(const [suffix,geometry] of groups) {
   const file=stem+suffix+'.fbx';
-  const id=read(file+'.meta').$Value.AssetID;
+  const id=suffix==='_Yoke'?'aec5b60a-b24f-4472-ad6d-f5e47265084e':read(file+'.meta').$Value.AssetID;
   fs.writeFileSync(file,geometry.contents);
   meta(original,file,id);
-  if(suffix==='_Optics') continue;
-  const modelFile=stem+suffix+'.model', doc=read(modelFile);
+
+  const part=suffix==='_Optics'||suffix==='_Yoke';
+  const modelFile=stem+suffix+'.model', doc=read(part?stem+'.model':modelFile);
+  if(part){
+    const model=doc.$Value;
+    model.SuggestedModelSize=null;
+    model.CollisionShapesAsset={AssetReference:null,GroupsByFracture:[],GeneratePreciseCollider:true};
+    model.GeometryAssets[0].AssetReference='{G}'+id;
+    model.GeometryAssets[0].Transformations.Translation={X:0,Y:0,Z:0};
+  }
   doc.$Value.GeometryAssets[0].UsedMaterials=geometry.materials;
   doc.$Value.MaterialAssignments=geometry.materials.map(MaterialName=>({MaterialName,MaterialReference:refs[MaterialName]}));
   write(modelFile,doc);
-  meta(modelFile+'.meta',modelFile,read(modelFile+'.meta').$Value.AssetID);
+  if(suffix==='_Optics') meta(original,modelFile,'dc09351e-a09a-4498-86b4-7acb4b1f307e');
+  else if(suffix==='_Yoke') meta(original,modelFile,'75cf95d3-bc7c-46c8-a422-34379e23ee31');
+  else meta(modelFile+'.meta',modelFile,read(modelFile+'.meta').$Value.AssetID);
 }
 
 const tx = read(path.join(source,asset,'TX/LaserPowerTX_BlockModelDefinition.partialdef'));

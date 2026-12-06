@@ -29,10 +29,6 @@
       {
         "MaterialName": "Terminal",
         "MaterialReference": "60363146-c219-42d4-ba67-eceb934647ce"
-      },
-      {
-        "MaterialName": "LaserPowerCollectorGold",
-        "MaterialReference": "52cd4ceb-b751-401d-a3a6-dd76696406cb"
       }
     ],
     "MaterialStateOverrides": [],
@@ -45,8 +41,7 @@
           "Chrome",
           "PaintedMetalGrey",
           "PaintedMetalYellow",
-          "Terminal",
-          "LaserPowerCollectorGold"
+          "Terminal"
         ],
         "Transformations": {
           "Translation": {

@@ -1,6 +1,6 @@
 # Export the native mod with the installed SDK, then deploy it beside the wireless plugin.
 # Use -ContentOnly after content edits to skip plugin-file deployment; this script never builds the plugin.
-param([switch]$ContentOnly, [switch]$ReceiverOnly)
+param([switch]$ContentOnly, [switch]$ReceiverOnly, [switch]$SeparateLaunch)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if ($ReceiverOnly) { $ContentOnly = $true }
@@ -16,8 +16,12 @@ $sdk = Join-Path (Split-Path $gameRoot -Parent) 'Space Engineers 2 - Mod SDK'
 $builder = Join-Path $sdk 'Editor\VRage.ContentPipeline.Builder.exe'
 $sourceProject = Join-Path $repo 'mod\LaserPowerEndpoints\LaserPowerEndpoints.vrgproj'
 $deploy = Join-Path $repo 'bin\WirelessOnePlate'
+if ($SeparateLaunch) {
+    if ($ContentOnly) { throw 'A separate launch requires a complete deployment.' }
+    $deploy = Join-Path $repo ('bin\WirelessTracking-' + [guid]::NewGuid().ToString('N'))
+}
 $deployMod = Join-Path $deploy 'Mod'
-if (Get-Process SpaceEngineers2 -ErrorAction SilentlyContinue) { throw 'Close Space Engineers 2 before deploying.' }
+if (-not $SeparateLaunch -and (Get-Process SpaceEngineers2 -ErrorAction SilentlyContinue)) { throw 'Close Space Engineers 2 before deploying.' }
 if (-not (Test-Path -LiteralPath $builder)) { throw "SDK exporter not found: $builder" }
 if (-not (Test-Path -LiteralPath $sourceProject)) { throw "Mod project not found: $sourceProject" }
 if (-not $ContentOnly) {
@@ -42,11 +46,11 @@ try {
         # The SDK writes usable models but exits 301 for these prototype mesh budget warnings.
         $exitCode = $LASTEXITCODE
         $summary = @($result | ForEach-Object { [string]$_ } | Where-Object { $_ -match 'BuildingProjectComponent\[0\]' })
-        $expected = '^.*warn: BuildingProjectComponent\[0\] (Processing issues detected:|Issues when processing Assets\\(TX\\LaserPowerTX|RX\\LaserPowerRX)(_Fractured)?\.model \([0-9a-f-]+\):|Warning: (Suggested bounding box differs too much|Model exceeded material limit|Model exceeded mesh part limit|Model does not have correct number of LODs)\b.*)$'
+        $expected = '^.*warn: BuildingProjectComponent\[0\] (Processing issues detected:|Issues when processing Assets\\(TX\\LaserPowerTX|RX\\LaserPowerRX)(_Fractured|_Optics|_Yoke)?\.model \([0-9a-f-]+\):|Warning: (Suggested bounding box differs too much|Model exceeded material limit|Model exceeded mesh part limit|Model does not have correct number of LODs)\b.*)$'
         $unexpected = @($summary | Where-Object { $_ -notmatch $expected })
         $errors = @($result | Where-Object { [string]$_ -match '\b(fail|error|crit):|\bError:' })
         $missingModels = @(foreach ($role in 'TX', 'RX') {
-            foreach ($suffix in '', '_Fractured') {
+            foreach ($suffix in '', '_Fractured', '_Optics', '_Yoke') {
                 $file = Join-Path $stage "Content\$role\LaserPower${role}$suffix.vrm"
                 if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { $file }
             }
