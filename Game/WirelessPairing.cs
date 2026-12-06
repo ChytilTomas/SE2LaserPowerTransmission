@@ -562,7 +562,9 @@ internal static class WirelessPairing
             return;
 
         var balance = FundedLink.Balance;
-        var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Red, FontWeight = FontWeight.SemiBold };
+        var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Muted, Text = "Pair from the transmitter's terminal.", IsVisible = false };
+        var labels = new List<TextBlock> { error, hint };
         var receivers = new ComboBox
         {
             PlaceholderText = "Select receiver", MaxDropDownHeight = 300,
@@ -593,9 +595,11 @@ internal static class WirelessPairing
             }
         };
 
-        static DockPanel Labelled(string label, Control value)
+        DockPanel Labelled(string label, Control value)
         {
             var title = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
+            labels.Add(title);
+            if (value is TextBlock text) labels.Add(text);
             value.HorizontalAlignment = HorizontalAlignment.Right;
             value.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(value, Dock.Right);
@@ -605,7 +609,7 @@ internal static class WirelessPairing
         var panel = new StackPanel
         {
             IsVisible = false, Spacing = 8, Margin = new Thickness(0, 4, 10, 16),
-            Children = { picker, unpair, error, settings }
+            Children = { picker, unpair, hint, error, settings }
         };
 
         scroll.Content = null;
@@ -615,7 +619,8 @@ internal static class WirelessPairing
         Session? server = null;
         var reply = new Mailbox();
         bool syncing = false;
-        long lastEdit = 0;
+        long lastEdit = 0, errorUntil = 0;
+        string? shownError = null;
         var commit = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         timer.Tick += (_, _) => Refresh();
@@ -625,6 +630,9 @@ internal static class WirelessPairing
         {
             unwatch?.Invoke();
             unwatch = WatchSelection(__instance, Refresh);
+            // Match the native rows (e.g. "Show On HUD") so the area does not look pasted on.
+            if (controls.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault(t => t.FontSize > 0) is { } native)
+                foreach (var label in labels) label.FontSize = native.FontSize;
             Refresh();
             timer.Start();
             InjectInfoLate(__instance);
@@ -679,6 +687,7 @@ internal static class WirelessPairing
                 reply = new Mailbox();
                 receivers.ItemsSource = null;
                 lastEdit = 0;
+                shownError = null;
             }
             var state = Volatile.Read(ref reply.State);
             var pace = state is null ? FastPoll : SlowPoll;   // poll quickly until the first answer
@@ -687,8 +696,16 @@ internal static class WirelessPairing
             panel.IsVisible = state is not null;
             if (state is not null)
             {
-                error.Text = state.Error;
-                error.IsVisible = state.Error is not null;
+                // The server answers an error once; keep it on screen long enough to read.
+                if (state.Error is not null)
+                {
+                    shownError = state.Error;
+                    errorUntil = Stopwatch.GetTimestamp() + 8 * Stopwatch.Frequency;
+                }
+                bool showError = shownError is not null && Stopwatch.GetTimestamp() < errorUntil;
+                error.Text = showError ? shownError : null;
+                error.IsVisible = showError;
+                hint.IsVisible = !state.Transmitter && !state.Paired;
                 picker.IsVisible = state.Transmitter && state.Owned && !state.Paired;
                 unpair.IsVisible = state.Owned && state.Paired;
                 if (!receivers.IsDropDownOpen && (receivers.ItemsSource is not Receiver[] old ||
@@ -800,7 +817,7 @@ internal static class WirelessPairing
             var value = new TextBlock { TextWrapping = TextWrapping.Wrap };
             name.Classes.Add("ResourceInfo");
             value.Classes.Add("ResourceInfo");
-            var host = new Grid { ColumnDefinitions = new ColumnDefinitions("92,*") };
+            var host = new Grid { ColumnDefinitions = new ColumnDefinitions("120,*") };
             Grid.SetColumn(value, 1);
             host.Children.Add(name);
             host.Children.Add(value);
@@ -951,8 +968,12 @@ internal static class WirelessPairing
                     {
                         var shown = text(info);
                         SetText(value, shown.Text);
-                        if (!ReferenceEquals(value.Foreground, shown.Brush))
-                            value.Foreground = shown.Brush;   // null = the theme's text colour
+                        if (!ReferenceEquals(value.Tag, shown.Brush))
+                        {
+                            value.Tag = shown.Brush;
+                            if (shown.Brush is null) value.ClearValue(TextBlock.ForegroundProperty);   // the theme's own text colour
+                            else value.Foreground = shown.Brush;
+                        }
                     }
                 }
             }
