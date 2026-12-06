@@ -191,7 +191,7 @@ internal static class OpticalTracking
                 Colliders[endpoint] = collider;
                 try { ProbeColliders(mount, mount == Tx ? "TX" : "RX", body, yoke, head, collider.Compound, startPose); }
                 catch (Exception ex) { Log.Write($"Optical collider probe failed: {ex.Message}"); }
-                Log.Write($"Optical collider registered for {(mount == Tx ? "TX" : "RX")} at {block.Data.GetWorldTransform().Position}: base+yoke+head compound.");
+                Log.Write($"Optical collider registered for {(mount == Tx ? "TX" : "RX")} at {block.Data.GetWorldTransform().Position}: base+yoke+head compound, {(Hooks.IsAudioClient(block.Scene) ? "CLIENT" : "server")} scene.");
             }
             __result = collider.Compound;
         }
