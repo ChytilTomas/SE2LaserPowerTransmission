@@ -15,12 +15,12 @@
         "MaterialReference": "cb933a73-bce4-4224-a7d8-c5083935dac8"
       },
       {
-        "MaterialName": "Chrome",
-        "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
-      },
-      {
         "MaterialName": "PaintedMetalGrey",
         "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
+      },
+      {
+        "MaterialName": "Chrome",
+        "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
       },
       {
         "MaterialName": "EmissiveOff",
@@ -38,8 +38,8 @@
         "UsedMaterials": [
           "PaintedMetalColorable",
           "PaintedMetalDarker",
-          "Chrome",
           "PaintedMetalGrey",
+          "Chrome",
           "EmissiveOff",
           "Terminal"
         ],

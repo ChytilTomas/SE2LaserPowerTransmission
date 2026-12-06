@@ -106,46 +106,60 @@ function mesh() {
     const pt=(i,w)=>axis==='x'?[w,poly[i][0],poly[i][1]]:[poly[i][0],w,poly[i][1]];
     prism(poly.map((_,i)=>pt(i,w0)),poly.map((_,i)=>pt(i,w1)),material);
   }
-  return {faces,solids,box,beveledBox,profile,cylinder,rod,prism,hull};
+  // Convex prism with chamfered end caps: polygon (a,z) between w0 and w1 along y (or x), bevel at both ends.
+  const bevelHull = solid(function bevelHull(poly,w0,w1,bevel,material,axis='y'){
+    const pt=(p,w)=>axis==='x'?[w,p[0],p[1]]:[p[0],w,p[1]];
+    const c2=mul(poly.reduce((a,b)=>add(a,b)),1/poly.length);
+    const R=poly.reduce((t,p)=>t+Math.hypot(...sub(p,c2)),0)/poly.length, k=1-bevel/R;
+    const small=poly.map(p=>add(c2,mul(sub(p,c2),k)));
+    const dir=Math.sign(w1-w0), rings=[[small,w0],[poly,w0+dir*bevel],[poly,w1-dir*bevel],[small,w1]].map(([q,w])=>q.map(p=>pt(p,w)));
+    const all=rings.flat(), c=mul(all.reduce((a,b)=>add(a,b)),1/all.length);
+    const put=pts=>{
+      const n=cross(sub(pts[1],pts[0]),sub(pts[2],pts[0])), m=mul(pts.reduce((a,b)=>add(a,b)),1/pts.length);
+      emit(n.reduce((t,v,i)=>t+v*(m[i]-c[i]),0)<0?[...pts].reverse():pts,material);
+    };
+    put(rings[0]); put(rings[3]);
+    for(let r=0;r<3;r++) for(let i=0;i<poly.length;i++){const j=(i+1)%poly.length; put([rings[r][i],rings[r][j],rings[r+1][j],rings[r+1][i]]);}
+  });
+  return {faces,solids,box,beveledBox,profile,cylinder,rod,prism,hull,bevelHull};
 }
 
 function receiver(base,optics) {
   base.profile([0,0,0],up,[[-1.25,0],[-1.25,1.68],[-1.2,1.83],[-1.172,1.853]],shell);
   base.profile([0,0,0],up,[[-1.172,1.853],[-1.157,1.835],[-1.121,1.835],[-1.108,1.848]],dark);
   base.profile([0,0,0],up,[[-1.108,1.848],[-1.02,1.85],[-.95,1.71],[-.95,0]],shell);
-  // Enclosed lower housing: skirt, belt, upper shell and deck.
+  // One integrated housing: skirt, chamfered shoulder and neck under the yoke collar (no stacked drums).
   stage=0;
-  base.profile([0,0,0],up,[[-.96,1.64],[-.9,1.68],[-.7,1.68]],shell);
-  base.profile([0,0,0],up,[[-.7,1.68],[-.68,1.72],[-.48,1.72],[-.46,1.68]],dark);
-  base.profile([0,0,0],up,[[-.46,1.68],[-.4,1.68],[-.32,1.58]],shell);
-  base.profile([0,0,0],up,[[-.32,1.58],[-.32,0]],dark);
-  // Stepped azimuth drum with protective seal under the rotating yoke.
+  base.profile([0,0,0],up,[[-.96,1.66],[-.9,1.7],[-.1,1.7],[.1,1.62],[.45,1.4],[.62,1.3],[.68,1.25]],shell,64);
+  base.profile([0,0,0],up,[[.68,1.25],[.68,.92]],dark,64);
+  base.profile([0,0,0],up,[[.68,.92],[1,.92]],shell,64);
+  base.profile([0,0,0],up,[[-.55,1.7],[-.53,1.74],[-.35,1.74],[-.33,1.7]],dark,64);
   base.cylinder([0,0,.42],up,1.5,.67,shell);
-  base.cylinder([0,0,.035],up,.73,1.55,shell);
-  base.cylinder([0,0,.535],up,.29,1.3,dark);
-  base.cylinder([0,0,.84],up,.34,.92,shell);
-  base.cylinder([0,0,1.05],up,.1,.82,chrome);
+  // Recessed service panels (dark inset in a raised frame) and bolts on the wall.
   stage=2;
   for(const deg of [50,90,130,230,270,310]){
-    const a=deg*Math.PI/180, u=[Math.cos(a),Math.sin(a),0], v=cross(up,u);
-    base.box([1.68*u[0],1.68*u[1],-.81],[.06,.45,.14],grey,u,v);
+    const a=deg*Math.PI/180, u=[Math.cos(a),Math.sin(a),0], v=cross(up,u), at=(r,z,y=0)=>add([r*u[0],r*u[1],z],mul(v,y));
+    base.box(at(1.7,-.75),[.06,.5,.24],dark,u,v);
+    for(const z of [-.75-.135,-.75+.135]) base.box(at(1.7,z),[.08,.56,.03],grey,u,v);
+    for(const y of [-.265,.265]) base.box(at(1.7,-.75,y),[.08,.03,.3],grey,u,v);
   }
-  for(let i=0;i<8;i++){
-    const a=i*tau/8+tau/16, u=[Math.cos(a),Math.sin(a),0], v=cross(up,u);
-    base.box([1.555*u[0],1.555*u[1],.035],[.08,.4,.4],grey,u,v);
-    for(const s of [-1,1]) base.cylinder(add([1.6*u[0],1.6*u[1],.035+s*.14],mul(v,.12)),u,.03,.022,chrome,6);
+  for(let i=0;i<16;i++){
+    const a=i*tau/16+tau/32;
+    if(Math.abs(Math.sin(a))<.45) continue;
+    const u=[Math.cos(a),Math.sin(a),0];
+    base.cylinder([1.71*u[0],1.71*u[1],-.2],u,.03,.025,chrome,6);
   }
   stage=0;
-  // Integrated side modules: vented outer face, bolts, status light on both Y faces.
+  // Integrated side modules: vented face, bolts and the status-light strips on both Y faces.
   for(const x of [-1,1]){
-    base.beveledBox([x*1.44,0,-.45],[.8,1.1,.66],.04,grey);
-    base.box([x*1.84,0,-.45],[.02,.8,.3],dark);
-    for(const z of [-.57,-.51,-.45,-.39,-.33]) base.box([x*1.85,0,z],[.014,.7,.03],chrome);
-    for(const y of [-.46,.46]) for(const z of [-.69,-.21]) base.cylinder([x*1.845,y,z],[x,0,0],.025,.022,chrome,6,[0,1,0]);
+    base.beveledBox([x*1.56,0,-.49],[.56,1.0,.58],.04,grey);
+    base.box([x*1.84,0,-.49],[.02,.7,.3],dark);
+    for(const z of [-.6,-.545,-.49,-.435,-.38]) base.box([x*1.85,0,z],[.014,.62,.03],chrome);
+    for(const y of [-.42,.42]) for(const z of [-.7,-.28]) base.cylinder([x*1.845,y,z],[x,0,0],.025,.022,chrome,6,[0,1,0]);
     for(const s of [-1,1]){
       // Status light: recoloured by the plugin.
-      base.box([x*1.69,s*.555,-.45],[.22,.02,.1],dark);
-      base.box([x*1.69,s*.5625,-.45],[.16,.012,.05],'EmissiveOff');
+      base.box([x*1.69,s*.505,-.49],[.2,.02,.1],dark);
+      base.box([x*1.69,s*.5125,-.49],[.14,.012,.05],'EmissiveOff');
     }
   }
   stage=3;
@@ -215,11 +229,19 @@ function receiver(base,optics) {
   for(let i=0;i<4;i++){
     const t=i*tau/4, u=[Math.cos(t),v[1]*Math.sin(t),v[2]*Math.sin(t)], tangent=cross(axis,u);
     const at=(r,h)=>add(point(0,0,h),mul(u,r));
-    optics.box(at(2.275,.093),[.39,.40,.22],grey,u,tangent);
-    optics.box(at(2.286,.223),[.26,.23,.09],yellow,u,tangent);
+    // Raised tubes: held 0.08 m above the rim by brackets at the rim and a clamp post on the shell.
+    optics.box(at(2.275,.195),[.39,.40,.43],grey,u,tangent);
+    optics.box(at(2.286,.435),[.26,.23,.08],yellow,u,tangent);
+    optics.box(at(1.95,.335),[.14,.3,.27],grey,u,tangent);
+    for(const o of [-.115,.115]) optics.cylinder(add(at(1.95,.47),mul(tangent,o)),axis,.03,.022,chrome,6);
     for(const offset of [-.077,0,.077]){
-      optics.rod(add(at(.18,.434),mul(tangent,offset)),add(at(2.27,.259),mul(tangent,offset)),.025,chrome);
+      optics.rod(add(at(.2,.435),mul(tangent,offset)),add(at(2.27,.435),mul(tangent,offset)),.025,chrome);
     }
+  }
+  // Rim fasteners on every shell panel.
+  for(let i=0;i<16;i++){
+    const t=(i+.5)*tau/16, u=[Math.cos(t),v[1]*Math.sin(t),v[2]*Math.sin(t)], tg=cross(axis,u);
+    for(const o of [-.14,.14]) optics.cylinder(add(point(0,0,.252),add(mul(u,2.0),mul(tg,o))),axis,.03,.028,chrome,6);
   }
   // Rear dish reinforcement: hub plate, radial ribs, vented maintenance panels.
   const radial=t=>[Math.cos(t),v[1]*Math.sin(t),v[2]*Math.sin(t)];
@@ -327,8 +349,8 @@ const goldTemplate = path.join(vanilla,'Components/Simple/GoldThread/Materials/G
 const collector = read(goldTemplate+'.def');
 collector.$Value.Guid=refs[gold];
 for(const [suffix,slot,id,channels] of [
-  ['cm','ColorMetalTexture','50053300-313a-445a-8d35-c6c93dbff94f',[.78,.53,.23,1,1]],
-  ['nr','NormalRoughnessTexture','a9106ce6-8a4c-42ea-904c-e0ed341d3a29',[.49804,.49804,1,.55]],
+  ['cm','ColorMetalTexture','50053300-313a-445a-8d35-c6c93dbff94f',[.85,.62,.26,1,1]],
+  ['nr','NormalRoughnessTexture','a9106ce6-8a4c-42ea-904c-e0ed341d3a29',[.49804,.49804,1,.32]],
   ['add','ExtensionsTexture','25b3d086-f4e6-4047-805f-130f227aa8c2',[1,0,0,1]]
 ]){
   const template=goldTemplate+'_'+suffix+'.comptex';
@@ -358,30 +380,35 @@ for(const side of [-1,1]){
   const X=(a,b)=>[side*a,side*b].sort((m,n)=>m-n);
   const S=poly=>poly.map(([x,z])=>[side*x,z]);
   stage=0;
-  // Sculpted arm: massive foot following the dish sweep envelope, tapering column, bearing boss.
-  yoke.hull(S([[1,-2.8],[1.5,-2.8],[1.5,-2.08],[1,-2.3]]),-.55,.55,dark);
-  yoke.hull(S([[1.5,-2.8],[2.85,-2.8],[2.85,-1.35],[2.52,-1.35],[2,-1.62],[1.5,-2.08]]),-.55,.55,shell);
-  yoke.hull([[-.5,-1.4],[.5,-1.4],[.42,-.7],[.36,.2],[-.36,.2],[-.42,-.7]],...X(2.5,2.85),shell,'x');
-  // Protective bearing housing (inner face recessed 20 mm to avoid a coplanar face with the column).
-  yoke.cylinder([side*2.76,0,0],[side,0,0],.46,.5,dark,40,[0,1,0]);
-  yoke.cylinder([side*2.56,0,0],[side,0,0],.06,.55,grey,40,[0,1,0]);
+  // Slim sculpted arm: bevelled foot following the dish sweep envelope, tapered column, bearing boss.
+  yoke.bevelHull(S([[1,-2.8],[1.5,-2.8],[1.5,-2.08],[1,-2.3]]),-.4,.4,.04,dark);
+  yoke.bevelHull(S([[1.5,-2.8],[2.78,-2.8],[2.78,-1.35],[2.52,-1.35],[2,-1.62],[1.5,-2.08]]),-.4,.4,.05,shell);
+  yoke.bevelHull([[-.38,-1.4],[.38,-1.4],[.3,-.5],[.25,.15],[-.25,.15],[-.3,-.5]],...X(2.5,2.7),.03,shell,'x');
+  yoke.cylinder([side*2.67,0,0],[side,0,0],.3,.42,dark,40,[0,1,0]);
+  yoke.cylinder([side*2.575,0,0],[side,0,0],.05,.47,grey,40,[0,1,0]);
   yoke.cylinder([side*2.505,0,0],[side,0,0],.17,.12,chrome,24,[0,1,0]);
   stage=2;
-  yoke.cylinder([side*2.97,0,0],[side,0,0],.06,.36,grey,32,[0,1,0]);
-  yoke.cylinder([side*3.0,0,0],[side,0,0],.04,.16,chrome,24,[0,1,0]);
-  for(let i=0;i<10;i++){const t=i*tau/10; yoke.cylinder([side*2.955,.44*Math.cos(t),.44*Math.sin(t)],[side,0,0],.02,.022,chrome,6,[0,1,0]);}
-  // Foot outer face: vented service panel with bolts; column armour plate.
-  yoke.box([side*2.85,0,-2.05],[.02,.8,.6],dark);
-  for(let i=0;i<6;i++) yoke.box([side*2.86,0,-2.28+i*.11],[.014,.7,.035],grey);
-  for(const y of [-.46,.46]) for(const z of [-2.45,-1.65]) yoke.cylinder([side*2.86,y,z],[side,0,0],.025,.025,chrome,6,[0,1,0]);
-  yoke.box([side*2.85,0,-.75],[.04,.5,.9],grey);
-  for(const y of [-.18,.18]) for(const z of [-1.1,-.4]) yoke.cylinder([side*2.875,y,z],[side,0,0],.025,.022,chrome,6,[0,1,0]);
+  yoke.cylinder([side*2.665,0,0],[side,0,0],.025,.44,chrome,40,[0,1,0]);
+  yoke.cylinder([side*2.835,0,0],[side,0,0],.05,.3,grey,32,[0,1,0]);
+  yoke.cylinder([side*2.875,0,0],[side,0,0],.04,.12,chrome,24,[0,1,0]);
+  for(let i=0;i<8;i++){const t=i*tau/8; yoke.cylinder([side*2.825,.36*Math.cos(t),.36*Math.sin(t)],[side,0,0],.02,.022,chrome,6,[0,1,0]);}
+  // Recessed dark panels in raised frames: column plate and vented foot panel with louvres.
+  const panel=(x,y,z,w,h)=>{
+    yoke.box([side*x,y,z],[.02,w,h],dark);
+    for(const dz of [-h/2-.015,h/2+.015]) yoke.box([side*x,y,z+dz],[.04,w+.06,.03],grey);
+    for(const dy of [-w/2-.015,w/2+.015]) yoke.box([side*x,y+dy,z],[.04,.03,h],grey);
+  };
+  panel(2.7,0,-.62,.3,.8);
+  for(const z of [-1.0,-.25]) yoke.cylinder([side*2.71,0,z],[side,0,0],.025,.025,chrome,6,[0,1,0]);
+  panel(2.78,0,-2.05,.5,.55);
+  for(let i=0;i<5;i++) yoke.box([side*2.795,0,-2.25+i*.1],[.02,.44,.025],grey);
+  for(const y of [-.3,.3]) for(const z of [-2.5,-1.6]) yoke.cylinder([side*2.79,y,z],[side,0,0],.025,.025,chrome,6,[0,1,0]);
   stage=0;
 }
 // Rotating turntable and collar: the dish sweep reaches 0.09 m above the crossbar, so the
 // protective housing wraps the fixed azimuth drum instead of rising above the turntable.
 stage=0;
-yoke.cylinder([0,0,-2.73],up,.19,.95,dark,48);
+yoke.cylinder([0,0,-2.74],up,.17,.95,dark,48);
 yoke.cylinder([0,0,-3.0],up,.4,1.02,shell,48);
 yoke.cylinder([0,0,-3.12],up,.1,1.06,dark,48);
 stage=2;
@@ -434,7 +461,7 @@ assert(base.faces.every(f=>f.points.every(p=>p.every((v,i)=>Number.isFinite(v)&&
   // so moving parts only need to stay above the base surface at their own radius.
   const pts=yoke.faces.flatMap(f=>f.points), outer=Math.min(...pts.filter(p=>Math.hypot(p[0],p[1])>1.3).map(p=>raised[2]+p[2]));
   const inner=Math.min(...pts.filter(p=>Math.hypot(p[0],p[1])<=1.3).map(p=>raised[2]+p[2]));
-  assert(outer>=.33+.05&&inner>=.68+.05,`Azimuth clearance: yoke bottom ${outer.toFixed(2)} outside r1.3, ${inner.toFixed(2)} inside`);
+  assert(outer>=.62+.05&&inner>=.68+.05,`Azimuth clearance: yoke bottom ${outer.toFixed(2)} outside r1.3, ${inner.toFixed(2)} inside`);
   assert(raised[2]+lowest>=1.1+.05,'Azimuth clearance: dish below base drum');
   console.log(`Azimuth OK: yoke bottom ${outer.toFixed(2)} (r>1.3), ${inner.toFixed(2)} (collar), dish ${(raised[2]+lowest).toFixed(2)}; base top 1.10`);
   if(hits.size) throw new Error('Clearance: dish hits yoke solids at '+[...hits.keys()].map(o=>`[${o.lo.map(v=>v.toFixed(2))}]-[${o.hi.map(v=>v.toFixed(2))}]`).join(' '));

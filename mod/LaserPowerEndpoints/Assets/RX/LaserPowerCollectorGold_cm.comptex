@@ -13,19 +13,19 @@
         {
           "$Type": "VRage:Keen.VRage.ContentPipeline.Textures.Composite.CompositeTextureSourceModel",
           "Texture": null,
-          "ConstantValue": 0.78,
+          "ConstantValue": 0.85,
           "SourceSelection": "Constant"
         },
         {
           "$Type": "VRage:Keen.VRage.ContentPipeline.Textures.Composite.CompositeTextureSourceModel",
           "Texture": null,
-          "ConstantValue": 0.53,
+          "ConstantValue": 0.62,
           "SourceSelection": "Constant"
         },
         {
           "$Type": "VRage:Keen.VRage.ContentPipeline.Textures.Composite.CompositeTextureSourceModel",
           "Texture": null,
-          "ConstantValue": 0.23,
+          "ConstantValue": 0.26,
           "SourceSelection": "Constant"
         },
         {

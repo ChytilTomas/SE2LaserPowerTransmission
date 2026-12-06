@@ -31,7 +31,7 @@
         {
           "$Type": "VRage:Keen.VRage.ContentPipeline.Textures.Composite.CompositeTextureSourceModel",
           "Texture": null,
-          "ConstantValue": 0.55,
+          "ConstantValue": 0.32,
           "SourceSelection": "Constant"
         }
       ]
