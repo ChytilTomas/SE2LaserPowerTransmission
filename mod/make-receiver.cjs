@@ -37,9 +37,10 @@ const tau = Math.PI*2;
 
 let stage = 0;
 function mesh() {
-  const faces = [];
+  const faces = [], solids = [];
+  const solid = fn => (...args) => { const start=faces.length; fn(...args); solids.push(faces.slice(start)); };
   const emit = (points, material, normals) => faces.push({points, material, normals, stage});
-  function beveledBox([x,y,z], [width,depth,height], bevel, material) {
+  const beveledBox = solid(function beveledBox([x,y,z], [width,depth,height], bevel, material) {
     const w=width/2, d=depth/2, h=height/2;
     const tiers = [[-h,bevel],[-h+bevel,0],[h-bevel,0],[h,bevel]]
       .map(([level,inset])=>{
@@ -55,15 +56,15 @@ function mesh() {
       }
     }
     emit(tiers[3],material);
-  }
-  function box(center, size, material, u=xAxis, v=[0,1,0]) {
+  });
+  const box = solid(function box(center, size, material, u=xAxis, v=[0,1,0]) {
     const w = cross(u,v);
     const corners = [[-1,-1,-1],[1,-1,-1],[-1,1,-1],[1,1,-1],[-1,-1,1],[1,-1,1],[-1,1,1],[1,1,1]]
       .map(([a,b,c])=>add(center,add(mul(u,a*size[0]/2),add(mul(v,b*size[1]/2),mul(w,c*size[2]/2)))));
     for (const indices of [[0,2,3,1],[4,5,7,6],[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5]]) {
       emit(indices.map(i=>corners[i]),material);
     }
-  }
+  });
   function profile(center, axis, stops, material, segments=48, start=0, sweep=tau, u=xAxis) {
     const v=cross(axis,u);
     for(let k=1;k<stops.length;k++) {
@@ -81,17 +82,17 @@ function mesh() {
       }
     }
   }
-  function cylinder(center, axis, length, radius, material, segments=32, u=xAxis) {
+  const cylinder = solid(function cylinder(center, axis, length, radius, material, segments=32, u=xAxis) {
     const h=length/2, edge=Math.min(.035,h/3,radius/3);
     profile(center,axis,[[-h,0],[-h,radius-edge],[-h+edge,radius],[h-edge,radius],[h,radius-edge],[h,0]],material,segments,0,tau,u);
-  }
+  });
   function rod(a,b,r,material,segments=8) {
     const axis=unit(sub(b,a));
     const u=unit(cross(Math.abs(axis[2])>.9?xAxis:up,axis));
     cylinder(lerp(a,b,.5),axis,Math.hypot(...sub(b,a))+.01,r,material,segments,u);
   }
   // Convex prism between two matching point loops; faces oriented outward.
-  function prism(A,B,material){
+  const prism = solid(function prism(A,B,material){
     const mean=pts=>mul(pts.reduce((a,b)=>add(a,b)),1/pts.length), c=mean([...A,...B]);
     const put=pts=>{
       const n=cross(sub(pts[1],pts[0]),sub(pts[2],pts[0])), m=mean(pts);
@@ -99,40 +100,52 @@ function mesh() {
     };
     put(A); put(B);
     for(let i=0;i<A.length;i++){const k=(i+1)%A.length; put([A[i],A[k],B[k],B[i]]);}
-  }
+  });
   // Polygon in (a,z) extruded between w0 and w1 along y, or along x when axis is 'x' (polygon is then (y,z)).
   function hull(poly,w0,w1,material,axis='y'){
     const pt=(i,w)=>axis==='x'?[w,poly[i][0],poly[i][1]]:[poly[i][0],w,poly[i][1]];
     prism(poly.map((_,i)=>pt(i,w0)),poly.map((_,i)=>pt(i,w1)),material);
   }
-  return {faces,box,beveledBox,profile,cylinder,rod,prism,hull};
+  return {faces,solids,box,beveledBox,profile,cylinder,rod,prism,hull};
 }
 
 function receiver(base,optics) {
   base.profile([0,0,0],up,[[-1.25,0],[-1.25,1.68],[-1.2,1.83],[-1.172,1.853]],shell);
   base.profile([0,0,0],up,[[-1.172,1.853],[-1.157,1.835],[-1.121,1.835],[-1.108,1.848]],dark);
   base.profile([0,0,0],up,[[-1.108,1.848],[-1.02,1.85],[-.95,1.71],[-.95,0]],shell);
-  base.cylinder([0,0,-.92],up,.13,1.54,chrome);
-  base.cylinder([0,0,-.83],up,.12,1.43,dark);
+  // Enclosed lower housing: skirt, belt, upper shell and deck.
+  stage=0;
+  base.profile([0,0,0],up,[[-.96,1.64],[-.9,1.68],[-.7,1.68]],shell);
+  base.profile([0,0,0],up,[[-.7,1.68],[-.68,1.72],[-.48,1.72],[-.46,1.68]],dark);
+  base.profile([0,0,0],up,[[-.46,1.68],[-.4,1.68],[-.32,1.58]],shell);
+  base.profile([0,0,0],up,[[-.32,1.58],[-.32,0]],dark);
+  // Stepped azimuth drum with protective seal under the rotating yoke.
+  base.cylinder([0,0,.42],up,1.5,.67,shell);
+  base.cylinder([0,0,0],up,.66,1.25,shell);
+  base.cylinder([0,0,.5],up,.36,1.08,dark);
+  base.cylinder([0,0,.84],up,.34,.92,shell);
+  base.cylinder([0,0,1.05],up,.1,.82,chrome);
   stage=2;
-  for(let i=1;i<12;i++) {
-    const a=i*tau/12, u=[Math.cos(a),Math.sin(a),0], v=cross(up,u);
-    base.box([1.842*u[0],1.842*u[1],-1.095],[.04,.29,.118],grey,u,v);
-    base.box([1.869*u[0],1.869*u[1],-1.09],[.015,.082,.035],yellow,u,v);
+  for(const deg of [50,90,130,230,270,310]){
+    const a=deg*Math.PI/180, u=[Math.cos(a),Math.sin(a),0], v=cross(up,u);
+    base.box([1.68*u[0],1.68*u[1],-.81],[.06,.45,.14],grey,u,v);
+  }
+  for(let i=0;i<8;i++){
+    const a=i*tau/8+tau/16, u=[Math.cos(a),Math.sin(a),0], v=cross(up,u);
+    base.box([1.255*u[0],1.255*u[1],0],[.08,.4,.4],grey,u,v);
+    for(const s of [-1,1]) base.cylinder(add([1.3*u[0],1.3*u[1],s*.14],mul(v,.12)),u,.03,.022,chrome,6);
   }
   stage=0;
+  // Integrated side modules: vented outer face, bolts, status light on both Y faces.
   for(const x of [-1,1]){
-    base.box([x*1.17,0,-.52],[.33,.75,.73],grey);
-    base.cylinder([x*1.36,0,-.22],[x,0,0],.17,.30,dark,32,[0,1,0]);
-    base.cylinder([x*1.44,0,-.22],[x,0,0],.10,.20,chrome,24,[0,1,0]);
-    // Maintenance panel with vent slats and bolts on the outer block face.
-    base.box([x*1.335,0,-.72],[.02,.5,.18],dark);
-    for(const z of [-.76,-.72,-.68]) base.box([x*1.345,0,z],[.014,.3,.02],chrome);
-    for(const y of [-.21,.21]) base.cylinder([x*1.35,y,-.72],[x,0,0],.02,.02,chrome,6,[0,1,0]);
+    base.beveledBox([x*1.44,0,-.45],[.8,1.1,.66],.04,grey);
+    base.box([x*1.84,0,-.45],[.02,.8,.3],dark);
+    for(const z of [-.57,-.51,-.45,-.39,-.33]) base.box([x*1.85,0,z],[.014,.7,.03],chrome);
+    for(const y of [-.46,.46]) for(const z of [-.69,-.21]) base.cylinder([x*1.845,y,z],[x,0,0],.025,.022,chrome,6,[0,1,0]);
     for(const s of [-1,1]){
       // Status light: recoloured by the plugin.
-      base.box([x*1.17,s*.385,-.52],[.26,.02,.1],dark);
-      base.box([x*1.17,s*.397,-.52],[.2,.012,.05],'EmissiveOff');
+      base.box([x*1.69,s*.555,-.45],[.22,.02,.1],dark);
+      base.box([x*1.69,s*.5625,-.45],[.16,.012,.05],'EmissiveOff');
     }
   }
   stage=3;
@@ -340,8 +353,6 @@ const original=path.join(source,asset,'RX',name+'.fbx.meta');
 const base=mesh(), optic=mesh(), yoke=mesh();
 const pivot=receiver(base,optic), raised=[0,0,3.95];
 stage=0;
-base.cylinder([0,0,.20],up,1.93,.67,shell);
-base.cylinder([0,0,1.156],up,.141,.71,chrome);
 yoke.beveledBox([0,0,-2.73],[5.16,.52,.17],.038,dark);
 for(const side of [-1,1]){
   yoke.beveledBox([side*2.576,0,-1.346],[.15,.52,2.76],.033,shell);
@@ -352,14 +363,18 @@ for(const side of [-1,1]){
   const X=(a,b)=>[side*a,side*b].sort((m,n)=>m-n);
   yoke.hull([[-.36,-2.8],[.36,-2.8],[.36,-2.5],[.2,-1.9],[-.2,-1.9],[-.36,-2.5]],...X(2.64,2.72),dark,'x');
   for(const [y,z] of [[-.25,-2.7],[.25,-2.7],[-.25,-2.55],[.25,-2.55]]) yoke.cylinder([side*2.725,y,z],[side,0,0],.03,.025,chrome,6,[0,1,0]);
-  yoke.hull([[-.14,-1.85],[.14,-1.85],[.16,-1.2],[.12,-.5],[-.12,-.5],[-.16,-1.2]],...X(2.645,2.695),grey,'x');
-  for(const y of [-1,1]) yoke.hull([[y*.16-.02,-1.8],[y*.16+.02,-1.8],[y*.16+.02,-.6],[y*.16-.02,-.6]],...X(2.64,2.705),dark,'x');
-  for(const z of [-1.6,-1.4,-1.2,-1.0,-.8]) yoke.box([side*2.695,0,z],[.02,.2,.05],dark);
-  for(const [y,z] of [[-.08,-1.75],[.08,-1.75],[-.08,-.65],[.08,-.65]]) yoke.cylinder([side*2.70,y,z],[side,0,0],.03,.02,chrome,6,[0,1,0]);
+  yoke.hull([[-.2,-1.85],[.2,-1.85],[.22,-1.2],[.18,-.5],[-.18,-.5],[-.22,-1.2]],...X(2.645,2.695),grey,'x');
+  for(const y of [-1,1]) yoke.hull([[y*.22-.02,-1.8],[y*.22+.02,-1.8],[y*.22+.02,-.6],[y*.22-.02,-.6]],...X(2.64,2.705),dark,'x');
+  for(const z of [-1.6,-1.4,-1.2,-1.0,-.8]) yoke.box([side*2.695,0,z],[.02,.3,.05],dark);
+  for(const [y,z] of [[-.12,-1.75],[.12,-1.75],[-.12,-.65],[.12,-.65]]) yoke.cylinder([side*2.70,y,z],[side,0,0],.03,.02,chrome,6,[0,1,0]);
   // Protective bearing housing with chrome cap and bolt ring.
   yoke.cylinder([side*2.67,0,0],[side,0,0],.06,.33,dark,32,[0,1,0]);
   yoke.cylinder([side*2.715,0,0],[side,0,0],.05,.2,chrome,24,[0,1,0]);
   for(let i=0;i<8;i++){const t=i*tau/8+tau/16; yoke.cylinder([side*2.705,.28*Math.cos(t),.28*Math.sin(t)],[side,0,0],.02,.02,chrome,6,[0,1,0]);}
+  // Enclosed truss web from the pedestal to the arm, with a bolted top rail.
+  // Top edge follows the dish sweep envelope at -30..+90 deg elevation (checked below).
+  yoke.hull([[.9,-2.62],[1.52,-2.62],[1.52,-2.08],[.9,-2.36]].map(([x,z])=>[side*x,z]),-.1,.1,dark);
+  yoke.hull([[1.5,-2.62],[2.52,-2.62],[2.52,-1.35],[2,-1.62],[1.5,-2.08]].map(([x,z])=>[side*x,z]),-.1,.1,dark);
   // Crossbar maintenance panels with vent slats and bolts.
   for(const sy of [-1,1]){
     yoke.box([side*1.5,sy*.265,-2.73],[.9,.03,.08],grey);
@@ -368,17 +383,68 @@ for(const side of [-1,1]){
   }
   stage=0;
 }
-// Azimuth motor on the crossbar: housing, cooled drive can, end caps, bolts.
+// Rotating turntable and collar: the dish sweep reaches 0.09 m above the crossbar, so the
+// protective housing wraps the fixed azimuth drum instead of rising above the turntable.
+stage=0;
+yoke.cylinder([0,0,-2.73],up,.19,.95,dark,48);
+yoke.cylinder([0,0,-3.0],up,.4,1.02,shell,48);
+yoke.cylinder([0,0,-3.12],up,.1,1.06,dark,48);
 stage=2;
-yoke.beveledBox([0,0,-2.485],[1.1,.44,.34],.03,shell);
-yoke.cylinder([0,0,-2.3],[0,1,0],.62,.15,grey,24,[1,0,0]);
-for(const y of [-.15,-.05,.05,.15]) yoke.cylinder([0,y,-2.3],[0,1,0],.02,.17,dark,24,[1,0,0]);
-for(const s of [-1,1]) yoke.cylinder([0,s*.32,-2.3],[0,s,0],.04,.1,chrome,24,[1,0,0]);
-for(const x of [-.4,.4]) for(const y of [-.12,.12]) yoke.cylinder([x,y,-2.31],up,.03,.022,chrome,6);
+for(let i=0;i<12;i++){const t=i*tau/12; yoke.cylinder([1.03*Math.cos(t),1.03*Math.sin(t),-2.9],[Math.cos(t),Math.sin(t),0],.04,.025,chrome,6);}
 stage=0;
 const move=(face,offset)=>({...face,points:face.points.map(point=>add(point,offset))});
 const whole=[...base.faces,...optic.faces.map(face=>move(face,sub(raised,pivot))),...yoke.faces.map(face=>move(face,raised))];
 assert(base.faces.every(f=>f.points.every(p=>p.every((v,i)=>Number.isFinite(v)&&Math.abs(v)<=(i===2?1.25:2.5)+1e-7))), 'RX base envelope');
+
+// Clearance check: dish sweep over the full elevation range against every yoke solid.
+{
+  const planes=solid=>{
+    const pts=solid.flatMap(f=>f.points), c=mul(pts.reduce((a,b)=>add(a,b)),1/pts.length);
+    const list=solid.flatMap(f=>{
+      let n=[0,0,0];
+      for(let i=0;i<f.points.length;i++){const a=f.points[i],b=f.points[(i+1)%f.points.length];n=add(n,[(a[1]-b[1])*(a[2]+b[2]),(a[2]-b[2])*(a[0]+b[0]),(a[0]-b[0])*(a[1]+b[1])]);}
+      if(Math.hypot(...n)<1e-9) return [];
+      n=unit(n); let d=n.reduce((t,v,i)=>t+v*f.points[0][i],0);
+      if(n.reduce((t,v,i)=>t+v*c[i],0)>d){n=mul(n,-1);d=-d;}
+      return [{n,d}];
+    });
+    const lo=[0,1,2].map(i=>Math.min(...pts.map(p=>p[i]))), hi=[0,1,2].map(i=>Math.max(...pts.map(p=>p[i])));
+    return {list,lo,hi};
+  };
+  const obstacles=yoke.solids.map(planes).filter(o=>!(o.lo[2]>=-.13&&o.hi[2]<=.13)), tol=.03; // hub chrome is coaxial with the optics pivot
+  const samples=[];
+  for(const f of optic.faces) for(let k=1;k<f.points.length-1;k++){
+    const [a,b,d]=[f.points[0],f.points[k],f.points[k+1]];
+    const m=Math.max(1,Math.ceil(Math.max(Math.hypot(...sub(b,a)),Math.hypot(...sub(d,a)))/.08));
+    for(let i=0;i<=m;i++) for(let j=0;j<=m-i;j++) samples.push(add(a,add(mul(sub(b,a),i/m),mul(sub(d,a),j/m))));
+  }
+  const rel=samples.map(p=>sub(p,pivot));
+  const hits=new Map(), env=new Map(); let lowest=Infinity;
+  for(let deg=-30;deg<=90.001;deg+=2.5){
+    const theta=deg*Math.PI/180-(Math.PI/2-.27), cs=Math.cos(theta), sn=Math.sin(theta);
+    for(const p of rel){
+      const y=-p[1], z=-p[2];                       // model to game
+      const q=[p[0],-(y*cs-z*sn),-(y*sn+z*cs)];     // rotate about X, back to model
+      lowest=Math.min(lowest,q[2]);
+      if(process.env.RX_ENV){const k=Math.round(q[0]/.25)+','+Math.round(q[1]/.25);env.set(k,Math.min(env.get(k)??9,q[2]));}
+      for(const o of obstacles){
+        if(q[0]<o.lo[0]-tol||q[0]>o.hi[0]+tol||q[1]<o.lo[1]-tol||q[1]>o.hi[1]+tol||q[2]<o.lo[2]-tol||q[2]>o.hi[2]+tol) continue;
+        const depth=Math.max(...o.list.map(({n,d})=>n.reduce((t,v,i)=>t+v*q[i],0)-d));
+        if(depth<tol) hits.set(o,Math.min(hits.get(o)??9,depth));
+      }
+    }
+  }
+  if(process.env.RX_ENV) for(let y=-1.25;y<=1.25;y+=.25) console.log('y'+y.toFixed(2).padStart(6),[0,.5,1,1.5,2,2.5].map(x=>(env.get(Math.round(x/.25)+','+Math.round(y/.25))??NaN).toFixed(2)).join(' '));
+  // Full 360 deg azimuth: the base is axisymmetric under the yoke (modules are lower than the drum),
+  // so moving parts only need to stay above the base surface at their own radius.
+  const pts=yoke.faces.flatMap(f=>f.points), outer=Math.min(...pts.filter(p=>Math.hypot(p[0],p[1])>1.3).map(p=>raised[2]+p[2]));
+  const inner=Math.min(...pts.filter(p=>Math.hypot(p[0],p[1])<=1.3).map(p=>raised[2]+p[2]));
+  assert(outer>=.33+.05&&inner>=.68+.05,`Azimuth clearance: yoke bottom ${outer.toFixed(2)} outside r1.3, ${inner.toFixed(2)} inside`);
+  assert(raised[2]+lowest>=1.1+.05,'Azimuth clearance: dish below base drum');
+  console.log(`Azimuth OK: yoke bottom ${outer.toFixed(2)} (r>1.3), ${inner.toFixed(2)} (collar), dish ${(raised[2]+lowest).toFixed(2)}; base top 1.10`);
+  if(hits.size) throw new Error('Clearance: dish hits yoke solids at '+[...hits.keys()].map(o=>`[${o.lo.map(v=>v.toFixed(2))}]-[${o.hi.map(v=>v.toFixed(2))}]`).join(' '));
+  console.log(`Clearance OK: elevation -30..90, dish lowest h ${lowest.toFixed(2)}, ${samples.length} samples, ${obstacles.length} yoke solids`);
+}
 const groups=[
   ['',fbx([{name:name+'_Base',faces:base.faces.filter(f=>f.stage!==3)},{name:name+'_Terminal',section:'TerminalRight',faces:base.faces.filter(f=>f.stage===3)}])],
   ['_Optics',fbx([{name:name+'_Optics',faces:optic.faces,pivot}])],
