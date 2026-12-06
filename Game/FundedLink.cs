@@ -92,6 +92,8 @@ internal static class FundedLink
         public readonly OperatingPower Op = new(Balance);
         public DEntityContext? Node;
         public bool WantActive;
+        /// <summary>The wanting link is restored from a save: skip the start hold.</summary>
+        public bool Restore;
         public decimal DistanceM;
     }
 
@@ -336,20 +338,21 @@ internal static class FundedLink
     // ------------------------------------------------------------------ operating power (per endpoint)
 
     /// <summary>A link wants both endpoints at their active operating power this tick. The distance sets the TX demand and the efficiency.</summary>
-    internal static void RequestActive(PowerableBlockComponent tx, PowerableBlockComponent rx, double distance)
+    internal static void RequestActive(PowerableBlockComponent tx, PowerableBlockComponent rx, double distance, bool restore = false)
     {
         if (!double.IsFinite(distance))
             return;
         decimal metres = Balance.Clamp(decimal.Round((decimal)distance));
-        Want(tx.Entity, true, metres);
-        Want(rx.Entity, false, metres);
+        Want(tx.Entity, true, metres, restore);
+        Want(rx.Entity, false, metres, restore);
     }
 
-    private static void Want(Entity block, bool transmitter, decimal metres)
+    private static void Want(Entity block, bool transmitter, decimal metres, bool restore)
     {
         if (!Ends.TryGetValue(block, out var end))
             Ends[block] = end = new Endpoint(block, transmitter);
         end.WantActive = true;
+        end.Restore = restore;
         end.DistanceM = metres;
     }
 
@@ -383,14 +386,15 @@ internal static class FundedLink
             long standby = tx ? Balance.TxStandbyRaw : Balance.RxStandbyRaw;
             long active = tx ? Balance.TxActiveRaw(end.DistanceM) : Balance.RxActiveRaw;
             var before = end.Op.State;
-            long? write = end.Op.Step(enabled, end.WantActive, standby, active, supplied, !paused);
+            long? write = end.Op.Step(enabled, end.WantActive, standby, active, supplied, !paused, end.Restore);
             end.WantActive = false;
+            end.Restore = false;
             if (write is { } demand)
                 WriteOperating(server, electricity, block.Entity, end, demand);
             else if (end.Node is null && end.Op.Demand > 0)
                 WriteOperating(server, electricity, block.Entity, end, end.Op.Demand);   // node lost: recreate at the held demand
             if (end.Op.State != before)
-                Log.Write($"Operating power {(tx ? "TX" : "RX")} {block.Entity}: {before} -> {end.Op.State}, demand {Units.Power(end.Op.Demand)}{(end.Op.Diagnostic is { } d ? $" ({d})" : "")}.");
+                Log.Write($"Operating power {(tx ? "TX" : "RX")} {block.Entity}: {before} -> {end.Op.State}{(before is OpState.Off or OpState.Standby && end.Op.State == OpState.Running ? " (restored, no start hold)" : "")}, demand {Units.Power(end.Op.Demand)}{(end.Op.Diagnostic is { } d ? $" ({d})" : "")}.");
         }
     }
 

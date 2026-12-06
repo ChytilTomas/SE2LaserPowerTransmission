@@ -42,6 +42,13 @@ internal sealed class WirelessLink(Guid id)
     // Startup runs from validated alignment and LOS to activation, timed to the power-up audio peak.
     private const double StartupSeconds = LaserBeam.StartupSeconds;
     private long _startingAt;
+#if DIRECTIONAL_POWER
+    // A pair that was not made by the player in this session comes from the save: it resumes silently and without start holds.
+    // Disconnect() clears _resume on every wait, so this separate flag lasts until the first activation.
+    private bool _restored = !WirelessPairing.PairedNow.Contains(id);
+#else
+    private bool _restored;
+#endif
     private bool _resume;
     private string _status = "Paired";
     private double _distance;
@@ -108,6 +115,9 @@ internal sealed class WirelessLink(Guid id)
         {
             Links.Clear();
             Statuses.Clear();
+#if DIRECTIONAL_POWER
+            WirelessPairing.PairedNow.Clear();
+#endif
             _session = server;
         }
 
@@ -271,7 +281,7 @@ internal sealed class WirelessLink(Guid id)
         if (trackingWait is not null) { Wait(trackingWait); return; }
 #if DIRECTIONAL_POWER
         // Both endpoints need their local operating power before the link starts, and again after a shutdown.
-        FundedLink.RequestActive(tx, rx, distance);
+        FundedLink.RequestActive(tx, rx, distance, _restored);
         if (FundedLink.OperatingWait(tx, rx) is { } power)
         { Wait(power); return; }
 #endif
@@ -320,7 +330,7 @@ internal sealed class WirelessLink(Guid id)
             { Wait("resource network already has a wireless link"); return; }
 #endif
             // Resume after pause and world load reconnect silently; every other connection runs the startup sequence.
-            if (!_resume && !LaserBeam.InLoadGrace)
+            if (!_resume && !_restored && !LaserBeam.InLoadGrace)
             {
                 long now = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (_startingAt == 0)
@@ -334,6 +344,7 @@ internal sealed class WirelessLink(Guid id)
             }
             _startingAt = 0;
             _resume = false;
+            _restored = false;
 #if DIRECTIONAL_POWER
             if (FundedLink.Activate(server, id, tx, rx, txSystem, rxSystem) is { } failure)
             { Wait(failure); return; }

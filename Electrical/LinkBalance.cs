@@ -108,7 +108,7 @@ internal sealed class OperatingPower(LinkBalance balance)
     /// Advance one simulated tick. Returns the demand to write when it changed, else null.
     /// counted=false (paused) freezes all counters.
     /// </summary>
-    public long? Step(bool enabled, bool wantActive, long standby, long active, bool supplied, bool counted)
+    public long? Step(bool enabled, bool wantActive, long standby, long active, bool supplied, bool counted, bool restore = false)
     {
         if (!counted) return null;
         Supplied = enabled && supplied && Demand > 0;
@@ -133,7 +133,8 @@ internal sealed class OperatingPower(LinkBalance balance)
             target = active;
             if (State is OpState.Off or OpState.Standby)
             {
-                State = OpState.Starting;
+                // A link restored from a save was already running: no start hold, supply loss is still caught by Running.
+                State = restore ? OpState.Running : OpState.Starting;
                 Held = _missing = 0;
             }
             if (_settle == 0 && Demand == active)

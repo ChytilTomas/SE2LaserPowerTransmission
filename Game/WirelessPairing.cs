@@ -110,6 +110,11 @@ internal static class WirelessPairing
     internal static Guid Peer(FunctionalBlockComponent block) => GetPair(block).Peer;
     private static PairId GetPair(FunctionalBlockComponent block) => Ids.GetValue(block, _ => new(Guid.NewGuid(), Guid.Empty, false));
 
+#if DIRECTIONAL_POWER
+    /// <summary>Transmitter ids paired by the player in this session (everything else was loaded from the save).</summary>
+    internal static readonly HashSet<Guid> PairedNow = new();
+#endif
+
     private static void SetPeer(FunctionalBlockComponent block, Guid peer) =>
         Ids.AddOrUpdate(block, GetPair(block) with { Peer = peer, Transmitter = IsTx(block) });
 
@@ -333,6 +338,9 @@ internal static class WirelessPairing
                 {
                     SetPeer(target, id);
                     SetPeer(block, receiver);
+#if DIRECTIONAL_POWER
+                    PairedNow.Add(id);
+#endif
                 }
                 else
                     error = "Receiver unavailable or already paired";
