@@ -97,6 +97,7 @@ internal static class OpticalTracking
     private sealed class AnimatedCollider
     {
         internal readonly Mount Mount;
+        internal bool LoggedMove;
         internal readonly ICompoundCollider Compound;
         private readonly IPhysicsCollider _yoke;
         private readonly IPhysicsCollider _head;
@@ -188,6 +189,7 @@ internal static class OpticalTracking
                 collider = new AnimatedCollider(physics.Colliders, mount, body, yoke, head,
                     MakePose(mount, SavedAim(endpoint) ?? mount.RestAim));
                 Colliders[endpoint] = collider;
+                Log.Write($"Optical collider registered for {(mount == Tx ? "TX" : "RX")} at {block.Data.GetWorldTransform().Position}: base+yoke+head compound.");
             }
             __result = collider.Compound;
         }
@@ -230,6 +232,11 @@ internal static class OpticalTracking
             var origin = block.Data.GetWorldTransform().Position;
             var pose = FindPose(collider.Mount, origin, snapshot.Poses);
             collider.Move(pose);
+            if (collider.LoggedMove is false)
+            {
+                collider.LoggedMove = true;
+                Log.Write($"Optical collider animated: {(collider.Mount == Tx ? "TX" : "RX")} head {pose.Transform.Position} yoke {pose.Yoke.Position}.");
+            }
         }
     }
 
