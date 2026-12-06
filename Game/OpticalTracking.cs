@@ -168,7 +168,7 @@ internal static class OpticalTracking
 
     private static void AfterCustomCollider(Entity block, ref IPhysicsCollider? __result)
     {
-        if (__result is not null || block.TryGet<FunctionalBlockComponent>() is not { } endpoint ||
+        if (__result is not null || block.TryGet<CubeBlockComponent>() is not { } endpoint ||
             GetMount(endpoint) is not { } mount)
             return;
         lock (Colliders)
@@ -222,7 +222,7 @@ internal static class OpticalTracking
 
     private static void AfterCurrentCollider(Entity block, ref IPhysicsCollider? __result)
     {
-        if (block.TryGet<FunctionalBlockComponent>() is { } endpoint && Colliders.TryGetValue(endpoint, out var collider) &&
+        if (block.TryGet<CubeBlockComponent>() is { } endpoint && Colliders.TryGetValue(endpoint, out var collider) &&
             BlockPhysicsUtils.TryGetBlockPhysicsColliderProvider(block)?.CustomCollider is null)
             __result = collider.Compound;
     }
@@ -231,7 +231,7 @@ internal static class OpticalTracking
     {
         if (__result || hitEntity.TryGet<GridPhysicsComponent>() is not { } grid ||
             grid.TryGetEntityFromSubCollider(hit.SubCollider) is not { } entity ||
-            entity.TryGet<FunctionalBlockComponent>() is not { } endpoint ||
+            entity.TryGet<CubeBlockComponent>() is not { } endpoint ||
             !Colliders.TryGetValue(endpoint, out var collider) ||
             BlockPhysicsUtils.TryGetBlockPhysicsColliderProvider(entity)?.CustomCollider is not null)
             return;
@@ -267,8 +267,8 @@ internal static class OpticalTracking
 
     internal static void Reset() => Volatile.Write(ref _snapshot, null);
 
-    internal static Aim? SavedAim(FunctionalBlockComponent block) =>
-        Motions.TryGetValue(block, out var motion) ? motion.Aim : null;
+    internal static Aim? SavedAim(CubeBlockComponent block) =>
+        block is FunctionalBlockComponent functional && Motions.TryGetValue(functional, out var motion) ? motion.Aim : null;
 
     internal static void RestoreAim(FunctionalBlockComponent block, Aim aim)
     {
@@ -277,7 +277,7 @@ internal static class OpticalTracking
             Motions.AddOrUpdate(block, new Motion(aim, 0));
     }
 
-    private static Mount? GetMount(FunctionalBlockComponent block) =>
+    private static Mount? GetMount(CubeBlockComponent block) =>
         block.Definition.Guid == TxDefinition ? Tx : block.Definition.Guid == RxDefinition ? Rx : null;
 
     internal static void Publish(Scene scene, IEnumerable<PowerableBlockComponent> blocks, bool paused)
