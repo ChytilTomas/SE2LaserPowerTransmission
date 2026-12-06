@@ -1018,13 +1018,16 @@ internal static class WirelessPairing
         var path = Text(true);
         var aimIcon = Glyph(AimIcon);
         var pathIcon = Glyph(EyeIcon);
+        // Chips take the state colour: tinted fill, coloured rim, coloured icon and word.
         Border Chip(Control symbol, TextBlock text) => new()
         {
             Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Children = { symbol, text } },
             Padding = new Thickness(9, 4), CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 6, 0),
-            Background = new SolidColorBrush(Color.Parse("#26FFFFFF"))
+            BorderThickness = new Thickness(1)
         };
-        var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0), Children = { Chip(Sized(aimIcon, 16), aim), Chip(Sized(pathIcon, 16), path) } };
+        var aimChip = Chip(Sized(aimIcon, 16), aim);
+        var pathChip = Chip(Sized(pathIcon, 16), path);
+        var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0), Children = { aimChip, pathChip } };
         var problem = Text(true, brush: Red);
         problem.TextWrapping = TextWrapping.Wrap;
         var problemCard = new Border
@@ -1043,6 +1046,8 @@ internal static class WirelessPairing
         panel.Children.Add(chips);
         panel.Children.Add(problemCard);
         scroll.Content = null;
+        // Measured to the viewport width (no horizontal scrolling), so rows, names and values use the whole column.
+        scroll.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
         scroll.Content = new StackPanel { Children = { items, panel } };
 
         EntityId selected = default;
@@ -1160,7 +1165,9 @@ internal static class WirelessPairing
                 var aimShown = aimText == "Aligned" ? new Val("Aimed", Green) : aimText == "Unavailable" ? new("Aim", Muted) : new("Aiming", Amber);
                 var pathShown = info.Link.Path switch { "Clear" => new Val("Clear", Green), "Blocked" => new("Blocked", Red), _ => new("Path", Muted) };
                 SetText(aim, aimShown.Text); aim.Foreground = aimShown.Brush; aimIcon.Stroke = aimShown.Brush;
+                aimChip.Background = Wash(aimShown.Brush); aimChip.BorderBrush = aimShown.Brush;
                 SetText(path, pathShown.Text); path.Foreground = pathShown.Brush; pathIcon.Stroke = pathShown.Brush;
+                pathChip.Background = Wash(pathShown.Brush); pathChip.BorderBrush = pathShown.Brush;
                 pathIcon.Data = Shape(info.Link.Path == "Blocked" ? EyeOffIcon : EyeIcon);
 
                 var found = new List<string>();
