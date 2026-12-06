@@ -18,6 +18,7 @@ using Keen.VRage.Core.Game.Data;
 using Keen.VRage.DCS.Accessors;
 using Keen.VRage.DCS.Components;
 using Keen.VRage.DCS.Scenes;
+using Keen.VRage.Library.Collections.Readers;
 using Keen.VRage.Library.Mathematics;
 using Keen.VRage.Library.Utils;
 using Keen.VRage.Render.Contracts;
@@ -455,8 +456,24 @@ internal static class OpticalTracking
         BlockModelRenderer? ____renderer, GridRenderComponent ____gridRender)
     {
         var mount = ____block.Definition.Guid == TxDefinition ? Tx : ____block.Definition.Guid == RxDefinition ? Rx : null;
+        if (mount is not null && LoggedMounts.Add(mount)) LogMountPoints(mount == Tx ? "TX" : "RX", ____block.Definition);
         if (mount is not null && ____renderer is not null)
             Parts[__instance] = new(____block, ____renderer, ____gridRender, mount);
+    }
+
+    private static readonly HashSet<Mount> LoggedMounts = [];
+
+    private static void LogMountPoints(string role, CubeBlockDefinition definition)
+    {
+        try
+        {
+            var parts = new List<string>();
+            foreach (var pair in (IReadOnlyDictionary<Base6Directions.Direction, ListReader<MountPointsGroupData>>)definition.MountPointsGroupsPerDirection)
+                foreach (var group in pair.Value)
+                    parts.Add($"{pair.Key}: {group.GroupBoundingBox}");
+            Log.Write($"Mount points {role}: {(parts.Count == 0 ? "NONE" : string.Join("; ", parts))}.");
+        }
+        catch (Exception e) { Log.Write($"Mount point log failed for {role}: {e.Message}"); }
     }
 
     private static void BeforeRenderDestroy(BlockRenderComponent __instance)

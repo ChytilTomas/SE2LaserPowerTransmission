@@ -398,6 +398,21 @@
               1.03
             ]
           }
+        },
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "box": {
+            "size": [
+              4.6,
+              4.6,
+              0.25
+            ]
+          }
         }
       ]
     },
@@ -440,7 +455,8 @@
         22,
         23,
         24,
-        25
+        25,
+        26
       ]
     }
   ],
@@ -1003,6 +1019,23 @@
             "inverseMass": 1
           },
           "collider": 25,
+          "physicsMaterial": 0
+        }
+      }
+    },
+    {
+      "name": "LaserPowerTX_plate",
+      "translation": [
+        0.125,
+        0.125,
+        0
+      ],
+      "extensions": {
+        "MSFT_rigid_bodies": {
+          "rigidBody": {
+            "inverseMass": 1
+          },
+          "collider": 26,
           "physicsMaterial": 0
         }
       }
