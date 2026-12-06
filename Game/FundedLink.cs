@@ -37,7 +37,7 @@ internal static class FundedLink
     private static bool _allowFaultInjection;
     /// <summary>The link feature (settlement postfix). When it is off the watchdog retires and closes every node.</summary>
     internal static Feature? LinkFeature;
-    private static bool _safetyInstalled, _safetyErrorLogged;
+    private static bool _safetyInstalled, _safetyErrorLogged, _killRequested;
 
     private static readonly Dictionary<Guid, Link> Links = new();
     private static readonly Dictionary<Entity, DEntityContext> Nodes = new();
@@ -306,16 +306,17 @@ internal static class FundedLink
         bool creditable = !paused && !_prefixPaused, debitable = !paused || !_prefixPaused;
 
         ApplyTopology();
+        bool injectedThrow = false;
         foreach (var link in Links.Values)
         {
             if (_seq < link.ArmedAt || !link.Want && !link.Ledger.NeedsNodes)
                 continue;
             if (FaultInjection(server, link) is { } injection)
             {
-                if (injection == "skip")
-                    continue;   // a missed settlement: the watchdog must catch it next prefix
-                // Escapes to the feature guard: this link and every later one stay unsettled this tick.
-                throw new InvalidOperationException("Injected settlement fault ([LPT THROW]).");
+                // This link misses its settlement (the watchdog must catch it next prefix). A throw is raised only
+                // after every other link has settled, so one link's fault never leaves another unsettled.
+                injectedThrow |= injection == "throw";
+                continue;
             }
             try
             {
@@ -335,6 +336,11 @@ internal static class FundedLink
                 try { Apply(server, link, new FundedWrites(0, 0)); } catch (Exception z) { Log.Write($"Zeroing failed: {z.Message}"); }
             }
         }
+        // Injected faults escape to the SE2Core feature guard after all links settled.
+        if (_killRequested)
+            throw new InvalidOperationException("Injected link feature fault ([LPT KILL]).");
+        if (injectedThrow)
+            throw new InvalidOperationException("Injected settlement fault ([LPT THROW]).");
     }
 
     private static void Reset(Session server)
@@ -348,7 +354,7 @@ internal static class FundedLink
         _seq = 0;
         _postfixSeq = -1;
         _prefixPaused = _previousPrefixPaused = false;
-        _watchdogLost = _watchdogBroken = false;
+        _watchdogLost = _watchdogBroken = _killRequested = false;
         _electricity = null;
     }
 
@@ -357,13 +363,13 @@ internal static class FundedLink
         if (!_allowFaultInjection || !link.Want || link.TxBlock?.TryGet<FunctionalBlockComponent>() is not { } tx)
             return null;
         string name = tx.DisplayName.RawText ?? "";
-        // [LPT KILL] throws every settlement until SE2Core switches the link feature off (5 errors): the
-        // watchdog alone must then retire the ledger and close both nodes.
+        // [LPT KILL]: every later settlement throws after settling all links, until SE2Core switches the link
+        // feature off (5 errors). The watchdog alone must then retire every ledger and close every node.
         if (name.Contains("[LPT KILL]"))
         {
-            if (!link.Injected) Log.Write($"FAULT INJECTION (kill link feature) on funded link {Short(link.Id)} at tick {_seq}. {link.Ledger.Summary()}");
-            link.Injected = true;
-            return "throw";
+            if (!_killRequested) Log.Write($"FAULT INJECTION (kill link feature) requested by funded link {Short(link.Id)} at tick {_seq}. {link.Ledger.Summary()}");
+            _killRequested = true;
+            return null;
         }
         if (link.Injected || link.Ledger.Mode != FundedMode.Active)
             return null;
