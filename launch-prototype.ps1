@@ -17,7 +17,16 @@ $plugin = Join-Path $deploy 'SE2LaserPowerTransmission.dll'
 $mod = Join-Path $deploy 'Mod\LaserPowerEndpoints.vrgproj'
 if (Get-Process SpaceEngineers2 -ErrorAction SilentlyContinue) { throw 'Space Engineers 2 is already running.' }
 foreach ($path in @($steam, $vanilla, $plugin, $mod)) { if (-not (Test-Path -LiteralPath $path)) { throw "Required launch file not found: $path" } }
-$arguments = '-applaunch 1133870 "-plugins:{0}" "-projectPaths:{1};{2}"' -f $plugin, $vanilla, $mod
-if ($EmptyWorld) { $arguments += ' -startContent:EmptyWorld' }
-Start-Process -FilePath $steam -WindowStyle Hidden -ArgumentList $arguments
+$game = '"-plugins:{0}" "-projectPaths:{1};{2}"' -f $plugin, $vanilla, $mod
+if ($EmptyWorld) { $game += ' -startContent:EmptyWorld' }
+if ($DirectionalPower) {
+    # Steam -applaunch appends the user's stored Steam launch options (another plugin and mod). Start the exe
+    # directly instead: SteamAppId marks it as Steam-launched, so SteamAPI.RestartAppIfNecessary does not relaunch.
+    $env:SteamAppId = '1133870'
+    $env:SteamGameId = '1133870'
+    Start-Process -FilePath (Join-Path $game2 'SpaceEngineers2.exe') -WorkingDirectory $game2 -ArgumentList $game
+    Write-Host "Launched SE2 directly (no Steam launch options) with $plugin"
+    return
+}
+Start-Process -FilePath $steam -WindowStyle Hidden -ArgumentList ('-applaunch 1133870 ' + $game)
 Write-Host 'Launched SE2 with the wireless plugin and endpoint mod.'

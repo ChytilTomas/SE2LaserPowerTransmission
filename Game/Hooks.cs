@@ -29,22 +29,16 @@ internal static class Hooks
         Feature.Define("Native transmitter trace (ledger disabled)", NativeConsumerTrace.Declare);
 #else
 #if WIRELESS_LINK
-#if DIRECTIONAL_POWER
-        // Independent fail-closed watchdog: its own feature, so a settlement fault that switches the link
-        // feature off leaves the watchdog patched. The link feature depends on it at install.
-        FundedLink.Watchdogs = Feature.Define("Funded link watchdog", feature =>
-            feature.Prefix(typeof(Scene), "Tick", typeof(Hooks), nameof(BeforeSceneTick), args: [typeof(bool)]));
-#endif
         var electrical = Feature.Define("Wireless native link", feature =>
         {
             WirelessLink.Declare(feature);
             OpticalTracking.Declare(feature);
             feature.Postfix(typeof(Scene), "Tick", typeof(Hooks), nameof(AfterSceneTick), args: [typeof(bool)]);
-        }
+        });
 #if DIRECTIONAL_POWER
-        , FundedLink.Watchdogs
+        // The fail-closed watchdog is not a feature: FundedLink.InstallSafety patches it directly after install.
+        FundedLink.LinkFeature = electrical;
 #endif
-        );
 #else
         var electrical = Feature.Define("Battery-to-battery transfer", feature =>
         {
@@ -136,12 +130,19 @@ internal static class Hooks
 #endif
 
 #if DIRECTIONAL_POWER
-    private static void BeforeSceneTick(Scene __instance)
+    /// <summary>The published server scene on its DCS thread (same checks as the settlement postfix).</summary>
+    internal static bool TryServer(Scene scene, out Session server, out bool paused)
     {
         var pause = Volatile.Read(ref _serverPause);
-        if (pause is not null && ReferenceEquals(__instance, pause.Scene) &&
-            __instance.UserObject is Session server && !server.IsUnloading && __instance.IsCurrentThreadDCS())
-            FundedLink.Watchdog(server, pause.IsPaused);
+        paused = pause?.IsPaused ?? true;
+        if (pause is not null && ReferenceEquals(scene, pause.Scene) && scene.UserObject is Session session &&
+            !session.IsUnloading && scene.IsCurrentThreadDCS())
+        {
+            server = session;
+            return true;
+        }
+        server = null!;
+        return false;
     }
 #endif
 

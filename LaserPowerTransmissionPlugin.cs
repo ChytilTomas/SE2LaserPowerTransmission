@@ -48,8 +48,16 @@ public class LaserPowerTransmissionPlugin : IPlugin, IDisposable
                     _installed = true;
                     // Declares every feature, checks all its game hooks/members exist, then patches
                     // only the features that are complete. Logs one ON/OFF line per feature.
+#if DIRECTIONAL_POWER
+                    var harmony = new HarmonyLib.Harmony("se2.LaserPowerTransmission".ToLowerInvariant());
+                    try { Feature.InstallAll(harmony); }
+                    catch (Exception ex) { Log.Write($"Install failed: {ex}"); }
+                    // Outside the feature framework: no feature switch-off can remove the fail-closed watchdog.
+                    Game.FundedLink.InstallSafety(harmony);
+#else
                     try { Feature.InstallAll(new HarmonyLib.Harmony("se2.LaserPowerTransmission".ToLowerInvariant())); }
                     catch (Exception ex) { Log.Write($"Install failed: {ex}"); }
+#endif
                 }
 
                 // Game state is only safe to touch on the engine thread: queue a 1 Hz tick there.

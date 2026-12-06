@@ -73,16 +73,23 @@ internal sealed unsafe class Bat : IDisposable
     private readonly ReferenceHandle<ResourceContainerDefinition> _definition;
     public readonly long Start;
 
-    public Bat(decimal capacityKJ, decimal chargeKJ, int chargeKW, int dischargeKW)
+    public Bat(decimal capacityKJ, decimal chargeKJ, int chargeKW, int dischargeKW, ContainerMode mode = ContainerMode.Auto)
     {
         var d = new ResourceContainerDefinition();
         typeof(ResourceContainerDefinition).GetProperty(nameof(d.MaxChargingRate))!.SetValue(d, (FixedPoint)chargeKW);
         typeof(ResourceContainerDefinition).GetProperty(nameof(d.MaxDischargeRate))!.SetValue(d, (FixedPoint)dischargeKW);
         _definition = new ReferenceHandle<ResourceContainerDefinition>(d);
-        Data = new() { Definition = _definition, Mode = ContainerMode.Auto, MaxCapacity = (FixedPoint)capacityKJ, CurrentChargeValue = (FixedPoint)chargeKJ };
+        Data = new() { Definition = _definition, Mode = mode, MaxCapacity = (FixedPoint)capacityKJ, CurrentChargeValue = (FixedPoint)chargeKJ };
         Node = (ResourceNode*)NativeMemory.AllocZeroed((nuint)sizeof(ResourceNode));
         Changed = (bool*)NativeMemory.AllocZeroed(1);
-        *Node = ResourceNode.CreateStorage(E, 0, 0, 0);
+        // ResourceContainerComponent.ContainerModeChangedSignal (4.0.0.3169), vanilla battery ProductionPriority 5
+        // (Templates/Blocks/BaseDefinitions/Battery_ResourceContainerInventoryDefinition.def). Rates follow from AdjustCharge.
+        *Node = mode switch
+        {
+            ContainerMode.Auto => ResourceNode.CreateStorage(E, 0, 0, Prio.Battery),
+            ContainerMode.Charge => ResourceNode.CreateConsumer(E, 0, 0, ResourceFlowType.Adaptive),
+            _ => ResourceNode.CreateProducer(E, 0, Prio.Battery),
+        };
         Start = Data.CurrentChargeValue.RawValue;
     }
 
@@ -91,6 +98,14 @@ internal sealed unsafe class Bat : IDisposable
     public Writable<ResourceNode> Storage => new(Node, Changed);
     public bool TakeChanged() { bool c = *Changed; *Changed = false; return c; }
     public void Dispose() { _definition.Dispose(); NativeMemory.Free(Node); NativeMemory.Free(Changed); }
+}
+
+/// <summary>Vanilla production priorities (content Templates/Blocks/BaseDefinitions).</summary>
+internal static class Prio
+{
+    public const ushort Battery = 5;    // Battery_ResourceContainerInventoryDefinition
+    public const ushort Reactor = 6;    // ItemToResourceConverter (reactor, hydrogen engine)
+    public const ushort Solar = 10;     // SolarGeneratorDefinition, WindTurbine
 }
 
 internal sealed class Row(string name, ResourceNode node, Bat? bat = null)
@@ -125,6 +140,8 @@ internal sealed class Sim<T> : IDisposable where T : unmanaged
     public Func<long, bool> SkipSettle = _ => false;
     public long StopSettlementFrom = long.MaxValue;
     public bool Watchdog = true;
+    public Func<long, bool> WatchdogThrows = _ => false;
+    public bool AllowWatchdogError;
     public bool AutoRearm;
     public bool Merged;
     public Action<long>? Collect, AfterPublish;
@@ -132,17 +149,18 @@ internal sealed class Sim<T> : IDisposable where T : unmanaged
     private bool _rxLossReported;
     private readonly List<(long At, bool Cap, long Value)> _pending = new();
 
-    public Sim(decimal capacityKW, decimal efficiency = 1m)
+    public Sim(decimal capacityKW, decimal efficiency = 1m, ushort rxPriority = FundedConfig.RxProducerPriority)
     {
         L = new FundedLedger(FundedConfig.Create(capacityKW, efficiency));
-        TxConsumer = Add(Tx, "tx-link", ResourceNode.CreateConsumer(E, 0, 0, ResourceFlowType.Adaptive));
-        RxProducer = Add(Rx, "rx-link", ResourceNode.CreateProducer(E, 0, 1));
+        TxConsumer = Add(Tx, "tx-link", ResourceNode.CreateConsumer(E, 0, FundedConfig.TxConsumerPriority, ResourceFlowType.Adaptive));
+        RxProducer = Add(Rx, "rx-link", ResourceNode.CreateProducer(E, 0, rxPriority));
     }
 
     public Row Add(Net net, string name, ResourceNode node) { var r = new Row(name, node); net.Rows.Add(r); net.Dirty = true; return r; }
-    public Row AddBattery(Net net, string name, decimal capacityKJ, decimal chargeKJ, int chargeKW = 9599, int dischargeKW = 9600)
+    public Row AddBattery(Net net, string name, decimal capacityKJ, decimal chargeKJ, int chargeKW = 9599, int dischargeKW = 9600,
+        ContainerMode mode = ContainerMode.Auto)
     {
-        var r = new Row(name, default, new Bat(capacityKJ, chargeKJ, chargeKW, dischargeKW));
+        var r = new Row(name, default, new Bat(capacityKJ, chargeKJ, chargeKW, dischargeKW, mode));
         net.Rows.Add(r);
         net.Dirty = true;
         Adjust(ref r.Bat!.Data, default, r.Bat.Storage);   // stock rate initialisation, zero flow
@@ -168,11 +186,10 @@ internal sealed class Sim<T> : IDisposable where T : unmanaged
     {
         bool paused = Paused(seq);
         // Scene.Tick prefix: the independent watchdog settles an unsettled publication and fails closed.
-        if (Watchdog && L.IsStale(seq))
+        if (Watchdog && L.Watch(seq, Paused(seq - 1), paused,
+                () => WatchdogThrows(seq) ? throw new InvalidOperationException("injected watchdog fault") : Observe()) is { } w)
         {
-            bool previous = Paused(seq - 1);
-            var (ptx, prx, present) = Observe();
-            Queue(L.Settle(seq - 1, ptx, prx, !previous, !previous, false, present, byWatchdog: true), seq + Lag);
+            Queue(w, seq + Lag);
             WatchdogFires++;
         }
         if (!paused)
@@ -209,7 +226,8 @@ internal sealed class Sim<T> : IDisposable where T : unmanaged
             var (ptx, prx, present) = Observe();
             Queue(L.Settle(seq, ptx, prx, !paused, !paused, Want(seq), present), seq + 1 + Lag);
         }
-        if (L.Mode == FundedMode.Faulted && L.FaultReason != "settlement missed a tick")
+        if (L.Mode == FundedMode.Faulted && L.FaultReason != "settlement missed a tick" &&
+            !(AllowWatchdogError && L.FaultReason!.StartsWith("watchdog error")))
             throw new InvalidOperationException($"FAIL: unexpected fault at {seq}: {L.FaultReason}");
         if (AutoRearm && L.Mode == FundedMode.Faulted) L.TryRearm();
         Check.Equal(0, L.ConservationError, "ledger identity every tick");
@@ -276,6 +294,8 @@ internal static class Scenarios<T> where T : unmanaged
         V10Merge();
         V11Watchdog();
         TxPartialSupply();
+        BatteryModes();
+        FeatureOffFaults();
         Randomized();
     }
 
@@ -314,7 +334,7 @@ internal static class Scenarios<T> where T : unmanaged
     {
         using var s = new Sim<T>(5000);
         var light = s.Add(s.Tx, "tx-light", ResourceNode.CreateConsumer(E, 100, 0, ResourceFlowType.AllOrNothing));
-        var reactor = s.Add(s.Rx, "rx-reactor", ResourceNode.CreateProducer(E, 10000, 0));
+        var reactor = s.Add(s.Rx, "rx-reactor", ResourceNode.CreateProducer(E, 10000, Prio.Reactor));
         var rx = s.AddBattery(s.Rx, "rx-bat", 3_600_000, 360_000);
         s.AfterPublish = _ =>
         {
@@ -328,12 +348,12 @@ internal static class Scenarios<T> where T : unmanaged
         Log($"PASS | V2 no reverse flow: TX light 0 kW for 600 ticks, link 0 kJ, RX reactor still charged RX battery +{Fx.Kw(rx.Bat.Delta)} kJ");
     }
 
-    // V3: link (producer priority 1) carries the RX load before a priority-0 reactor.
+    // V3: link (producer priority 9) carries the RX load before a vanilla reactor (priority 6).
     private static void V3LinkBeforeReactor()
     {
         using var s = new Sim<T>(5000);
         s.AddBattery(s.Tx, "tx-bat", 3_600_000, 1_800_000);
-        var reactor = s.Add(s.Rx, "rx-reactor", ResourceNode.CreateProducer(E, 10000, 0));
+        var reactor = s.Add(s.Rx, "rx-reactor", ResourceNode.CreateProducer(E, 10000, Prio.Reactor));
         var load = s.Add(s.Rx, "rx-load", ResourceNode.CreateConsumer(E, 3000, 0, ResourceFlowType.Adaptive));
         s.Run(60);
         long reactorStartup = -reactor.Energy;
@@ -493,7 +513,7 @@ internal static class Scenarios<T> where T : unmanaged
     private static void TxPartialSupply()
     {
         using var s = new Sim<T>(5000);
-        var solar = s.Add(s.Tx, "tx-solar", ResourceNode.CreateProducer(E, 1200, 0));
+        var solar = s.Add(s.Tx, "tx-solar", ResourceNode.CreateProducer(E, 1200, Prio.Solar));
         var light = s.Add(s.Tx, "tx-light", ResourceNode.CreateConsumer(E, 200, 0, ResourceFlowType.AllOrNothing));
         var load = s.Add(s.Rx, "rx-load", ResourceNode.CreateConsumer(E, 4000, 0, ResourceFlowType.Adaptive));
         s.Run(1200);
@@ -502,6 +522,75 @@ internal static class Scenarios<T> where T : unmanaged
         Check.True(Math.Abs(load.Raw - 1_000_000_000) <= 50_000_000, "partial: RX load receives what TX supplies");
         Check.True(s.L.Shortfall == 0 && s.L.Debit <= s.L.Credit, "partial: never more than funded");
         Log($"PASS | TX partial supply: TX 1 MW of 4 MW requested, RX load {Fx.Kw(load.Raw)} kW, writes {s.L.Writes} in 1200 ticks");
+    }
+
+    private static ContainerMode RandomMode(Random rnd) => rnd.Next(4) switch { 0 => ContainerMode.Charge, 1 => ContainerMode.Discharge, _ => ContainerMode.Auto };
+
+    // Live 2026-12-06: both batteries Auto, link active, cap 5 MW, RX 0 kW. Native battery modes on both sides, vanilla 150 rates.
+    private static void BatteryModes()
+    {
+        var modes = new[] { ContainerMode.Auto, ContainerMode.Charge, ContainerMode.Discharge };
+        var table = new List<string>();
+        foreach (var txMode in modes)
+            foreach (var rxMode in modes)
+            {
+                using var s = new Sim<T>(5000);
+                var tx = s.AddBattery(s.Tx, "tx-bat", 3_600_000, 1_800_000, 1599, 1600, txMode);
+                var rx = s.AddBattery(s.Rx, "rx-bat", 3_600_000, 360_000, 1599, 1600, rxMode);
+                s.Want = seq => seq <= 1200;
+                s.Run(1260);
+                s.Flush();
+                bool expected = txMode != ContainerMode.Charge && rxMode != ContainerMode.Discharge;
+                string tag = $"battery modes TX {txMode} / RX {rxMode}";
+                Check.True(s.L.Mode == FundedMode.Idle && s.L.Shortfall == 0 && s.L.Buffer == 0, $"{tag}: retired cleanly");
+                Check.Equal(s.L.EnergyTx, -tx.Bat!.Delta, $"{tag}: TX battery loss == E_tx");
+                Check.Equal(s.L.Debit, rx.Bat!.Delta, $"{tag}: RX battery gain == E_rx");
+                if (expected)
+                    Check.True(rx.Bat.Delta > 1000 * Fx.Frame(1_599_000_000), $"{tag}: transfers automatically at the RX charge rate");
+                else
+                    Check.True(rx.Bat.Delta == 0 && s.L.EnergyTx <= s.L.Config.High, $"{tag}: explicit mode respected, no transfer");
+                table.Add($"{txMode}/{rxMode} {Fx.Kw(rx.Bat.Delta / 1200 * 60)} kW");
+            }
+        Log($"PASS | battery modes (TX/RX, vanilla priority 5, 1599 kW charge): {string.Join(", ", table)}");
+
+        // Negative control: the deployed RX producer priority 1 reproduces the live failure.
+        using (var s = new Sim<T>(5000, rxPriority: 1))
+        {
+            var tx = s.AddBattery(s.Tx, "tx-bat", 3_600_000, 1_800_000, 1599, 1600);
+            var rx = s.AddBattery(s.Rx, "rx-bat", 3_600_000, 360_000, 1599, 1600);
+            s.Run(600);
+            Check.True(rx.Bat!.Delta == 0 && s.RxProducer.Raw == 0 && s.L.CapWritten == 5_000_000_000,
+                "control: producer priority 1 leaves an Auto battery uncharged at full cap (live symptom)");
+            Log($"PASS | control: RX producer priority 1 + Auto batteries -> cap {Fx.Kw(s.L.CapWritten)} kW, RX 0 kW, buffer {Fx.Kw(s.L.Buffer)} kJ (matches live log 21:27)");
+        }
+    }
+
+    // Fault injection: settlement gone (link feature off) combined with watchdog errors (once, or permanently).
+    private static void FeatureOffFaults()
+    {
+        foreach (int lag in new[] { 0, 1, 2 })
+            foreach (var (name, throws) in new (string, Func<long, bool>)[]
+                     { ("link feature off", _ => false), ("link off + watchdog error once", seq => seq == 301),
+                       ("link off + watchdog broken", seq => seq >= 301) })
+            {
+                using var s = new Sim<T>(5000) { Lag = lag, StopSettlementFrom = 300, WatchdogThrows = throws, AllowWatchdogError = true };
+                var tx = s.AddBattery(s.Tx, "tx-bat", 3_600_000, 1_800_000);
+                var rx = s.AddBattery(s.Rx, "rx-bat", 3_600_000, 360_000);
+                long lastProducing = 0, lastDrawing = 0;
+                s.AfterPublish = seq =>
+                {
+                    if (s.RxProducer.Raw != 0) lastProducing = seq;
+                    if (s.TxConsumer.Raw != 0) lastDrawing = seq;
+                };
+                s.Run(900);
+                s.Flush();
+                Check.True(lastProducing <= 300 + lag, $"{name} lag {lag}: production stops one tick after settlement stops (+lag)");
+                Check.True(lastDrawing <= 300 + lag, $"{name} lag {lag}: TX draw stops too");
+                Check.True(rx.Bat!.Delta <= -tx.Bat!.Delta, $"{name} lag {lag}: RX gain <= TX loss (never unfunded)");
+                Check.True(s.L.Mode == FundedMode.Faulted && s.L.CapWritten == 0 && s.L.DemandWritten == 0, $"{name} lag {lag}: faulted, outputs zero");
+                Log($"PASS | fault {name} lag {lag}: last production {lastProducing}, RX +{Fx.Kw(rx.Bat.Delta)} kJ <= TX -{Fx.Kw(-tx.Bat.Delta)} kJ, " +
+                    $"{(s.L.Retired ? "retired" : "zeroed, not retired")} ({s.L.FaultReason})");
+            }
     }
 
     private static void Randomized()
@@ -514,12 +603,12 @@ internal static class Scenarios<T> where T : unmanaged
             decimal cap = rnd.Next(100, 20001);
             decimal eta = rnd.Next(3) == 0 ? 1m : rnd.Next(500, 1001) / 1000m;
             using var s = new Sim<T>(cap, eta) { Lag = rnd.Next(2), AutoRearm = true };
-            var txBat = rnd.Next(4) != 0 ? s.AddBattery(s.Tx, "tx-bat", 50_000_000, 25_000_000, 30000, 30000) : null;
-            var src = s.Add(s.Tx, "tx-src", ResourceNode.CreateProducer(E, rnd.Next(0, 30000), 0));
+            var txBat = rnd.Next(4) != 0 ? s.AddBattery(s.Tx, "tx-bat", 50_000_000, 25_000_000, 30000, 30000, RandomMode(rnd)) : null;
+            var src = s.Add(s.Tx, "tx-src", ResourceNode.CreateProducer(E, rnd.Next(0, 30000), rnd.Next(2) == 0 ? Prio.Solar : Prio.Reactor));
             var light = s.Add(s.Tx, "tx-light", ResourceNode.CreateConsumer(E, rnd.Next(0, 3000), 0, ResourceFlowType.AllOrNothing));
-            var rxBat = rnd.Next(3) != 0 ? s.AddBattery(s.Rx, "rx-bat", 50_000_000, 10_000_000, 30000, 30000) : null;
+            var rxBat = rnd.Next(3) != 0 ? s.AddBattery(s.Rx, "rx-bat", 50_000_000, 10_000_000, 30000, 30000, RandomMode(rnd)) : null;
             var load = s.Add(s.Rx, "rx-load", ResourceNode.CreateConsumer(E, 0, 0, ResourceFlowType.Adaptive));
-            var reactor = rnd.Next(2) == 0 ? s.Add(s.Rx, "rx-reactor", ResourceNode.CreateProducer(E, rnd.Next(0, 10000), 0)) : null;
+            var reactor = rnd.Next(2) == 0 ? s.Add(s.Rx, "rx-reactor", ResourceNode.CreateProducer(E, rnd.Next(0, 10000), Prio.Reactor)) : null;
             var pauses = new HashSet<long>();
             var want = new bool[3001];
             bool on = true;
@@ -556,7 +645,7 @@ internal static class Scenarios<T> where T : unmanaged
             runs++; ticks += s.Seq; writes += s.L.Writes; fires += s.WatchdogFires;
         }
         Check.True(maxFrames <= 600, "random: buffer stays below 6 rated frames");
-        Log($"PASS | randomized: {runs} runs, {ticks} ticks, lag 0-1, eta 0.5-1, pauses, toggles, skipped settlements ({fires} watchdog fires) | " +
+        Log($"PASS | randomized: {runs} runs, {ticks} ticks, lag 0-1, eta 0.5-1, battery modes Auto/Charge/Discharge, vanilla priorities, pauses, toggles, skipped settlements ({fires} watchdog fires) | " +
             $"0 shortfall, identity exact, max native rounding TX {maxTxDiff} / RX {maxRxDiff} raw (1e-6 kJ), max buffer {maxFrames / 100.0:0.00} frames, {writes * 60.0 / ticks:0.00} writes/s");
     }
 }

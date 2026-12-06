@@ -1,6 +1,7 @@
 #if DIRECTIONAL_POWER
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using HarmonyLib;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks.ResourceDistribution.Resources;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids.ResourceDistribution.Conveyors;
@@ -9,6 +10,7 @@ using Keen.VRage.Core.Game.Components;
 using Keen.VRage.Core.Game.Systems;
 using Keen.VRage.DCS.Accessors;
 using Keen.VRage.DCS.Components;
+using Keen.VRage.DCS.Scenes;
 using Keen.VRage.Library.Definitions;
 using Keen.VRage.Library.Mathematics;
 using Keen.VRage.Library.Utils;
@@ -22,18 +24,20 @@ namespace SE2LaserPowerTransmission.Game;
 // plugin buffer joins them (Electrical/FundedLedger.cs). No conveyor link exists.
 //
 // Phases per server tick:
-//   Scene.Tick prefix  -> Watchdog(): independent feature; settles any publication the settlement missed and
-//                         zeroes both nodes (collected and solved in this same tick, before publication).
+//   Scene.Tick prefix  -> Watchdog(): raw Harmony patch outside the feature framework (no feature can switch it
+//                         off); settles any publication the settlement missed and zeroes both nodes (collected
+//                         and solved in this same tick), sweeps nodes of removed blocks, and closes retired nodes
+//                         once the link feature is off. Never throws; on error it zeroes every node.
 //   scene jobs         -> batteries apply the previous publication, distributor collects writes, solves, publishes.
 //   Scene.Tick postfix -> Tick(): guards, settlement of this tick's publication, node writes for the next collect.
 internal static class FundedLink
 {
     private static readonly Guid ElectricityGuid = new("bcded093-f5c0-4997-af3a-a6fbd853ad66");
-    private const ushort ConsumerPriority = 0;   // adaptive, shares with other priority-0 adaptive consumers
-    private const ushort ProducerPriority = 1;   // used before priority-0 generators; priority-0 batteries charge from it
     private static FundedConfig _config = FundedConfig.Create(5000, 1m);
     private static bool _allowFaultInjection;
-    internal static Feature? Watchdogs;
+    /// <summary>The link feature (settlement postfix). When it is off the watchdog retires and closes every node.</summary>
+    internal static Feature? LinkFeature;
+    private static bool _safetyInstalled, _safetyErrorLogged;
 
     private static readonly Dictionary<Guid, Link> Links = new();
     private static readonly Dictionary<Entity, DEntityContext> Nodes = new();
@@ -52,6 +56,7 @@ internal static class FundedLink
         public bool Want, RxLost, Injected;
         public string? Rejection;
         public long ArmedAt, NextLog;
+        public int WatchdogLogs;
         public FundedMode LoggedMode;
     }
 
@@ -65,10 +70,31 @@ internal static class FundedLink
             _config = FundedConfig.Create(power.GetProperty("capacityKW").GetDecimal(), power.GetProperty("efficiency").GetDecimal());
             _allowFaultInjection = power.TryGetProperty("allowFaultInjection", out var faults) && faults.GetBoolean();
         }
-        // Stock closes its own resource children in OnBeforeRemovedFromScene; ours close at the same point.
-        feature.Postfix(typeof(PowerableBlockComponent), "OnBeforeRemovedFromScene", typeof(FundedLink), nameof(AfterBlockRemoved), args: []);
         Log.Write(FormattableString.Invariant(
-            $"Funded link (experimental): capacity {Fx.Kw(_config.RatedRaw)} kW, efficiency {Fx.Dec(_config.EfficiencyRaw)}, reserve {Fx.Kw(_config.Reserve)} kJ, target buffer {Fx.Kw(_config.Target)} kJ, fault injection {(_allowFaultInjection ? "ON" : "off")}."));
+            $"Funded link (experimental): capacity {Fx.Kw(_config.RatedRaw)} kW, efficiency {Fx.Dec(_config.EfficiencyRaw)}, reserve {Fx.Kw(_config.Reserve)} kJ, target buffer {Fx.Kw(_config.Target)} kJ, TX consumer priority {FundedConfig.TxConsumerPriority}, RX producer priority {FundedConfig.RxProducerPriority}, fault injection {(_allowFaultInjection ? "ON" : "off")}."));
+    }
+
+    /// <summary>
+    /// Safety patches outside the feature framework, so a feature switched off after errors cannot remove them:
+    /// the watchdog (Scene.Tick prefix) and node close with the block (stock closes its own resource children in
+    /// PowerableBlockComponent.OnBeforeRemovedFromScene). Both catch everything. Without them no link activates.
+    /// </summary>
+    internal static void InstallSafety(Harmony harmony)
+    {
+        try
+        {
+            var tick = AccessTools.Method(typeof(Scene), "Tick", [typeof(bool)]) ?? throw new MissingMethodException("Scene.Tick(bool)");
+            var removed = AccessTools.Method(typeof(PowerableBlockComponent), "OnBeforeRemovedFromScene", [])
+                ?? throw new MissingMethodException("PowerableBlockComponent.OnBeforeRemovedFromScene()");
+            harmony.Patch(removed, postfix: new HarmonyMethod(typeof(FundedLink), nameof(AfterBlockRemoved)));
+            harmony.Patch(tick, prefix: new HarmonyMethod(typeof(FundedLink), nameof(SafetyPrefix)));
+            _safetyInstalled = true;
+            Log.Write("Funded link safety installed outside the feature framework: watchdog (Scene.Tick prefix), node close on block removal.");
+        }
+        catch (Exception e)
+        {
+            Log.Write($"Funded link safety NOT installed; links stay disabled: {e}");
+        }
     }
 
     // ------------------------------------------------------------------ requests from WirelessLink (postfix)
@@ -87,7 +113,7 @@ internal static class FundedLink
         }
         if (TopologyRejection(id, tx, rx) is { } topology)
             return topology;
-        if (_watchdogLost || _watchdogBroken || Watchdogs is not { On: true })
+        if (_watchdogLost || _watchdogBroken || !_safetyInstalled)
             return "funded link watchdog unavailable";
         return null;
     }
@@ -105,8 +131,8 @@ internal static class FundedLink
         bool created = false;
         link.TxBlock = tx.Entity;
         link.RxBlock = rx.Entity;
-        link.TxNode = NodeFor(server, tx.Entity, () => ResourceNode.CreateConsumer(electricity, FixedPoint.Zero, ConsumerPriority, ResourceFlowType.Adaptive), ref created);
-        link.RxNode = NodeFor(server, rx.Entity, () => ResourceNode.CreateProducer(electricity, FixedPoint.Zero, ProducerPriority), ref created);
+        link.TxNode = NodeFor(server, tx.Entity, () => ResourceNode.CreateConsumer(electricity, FixedPoint.Zero, FundedConfig.TxConsumerPriority, ResourceFlowType.Adaptive), ref created);
+        link.RxNode = NodeFor(server, rx.Entity, () => ResourceNode.CreateProducer(electricity, FixedPoint.Zero, FundedConfig.RxProducerPriority), ref created);
         link.TxSystem = txSystem;
         link.RxSystem = rxSystem;
         link.Want = true;
@@ -137,7 +163,7 @@ internal static class FundedLink
             return $"funded link faulted ({link.Ledger.FaultReason}); switch LPT TX off and on to re-arm";
         if (link.Rejection is { } rejection)
             return rejection;
-        if (_watchdogLost || _watchdogBroken || Watchdogs is not { On: true })
+        if (_watchdogLost || _watchdogBroken || !_safetyInstalled)
             return "funded link watchdog unavailable";
         return null;
     }
@@ -151,10 +177,32 @@ internal static class FundedLink
 
     private static void AfterBlockRemoved(PowerableBlockComponent __instance)
     {
-        var server = _session;
-        if (server is null || server.IsUnloading || !server.Scene.IsCurrentThreadDCS())
-            return;
-        CloseNode(server, __instance.Entity, "endpoint block left the scene");
+        try
+        {
+            var server = _session;
+            if (server is null || server.IsUnloading || !server.Scene.IsCurrentThreadDCS())
+                return;
+            CloseNode(server, __instance.Entity, "endpoint block left the scene");
+        }
+        catch (Exception e) { SafetyError("node close on removal", e); }
+    }
+
+    private static void SafetyPrefix(Scene __instance)
+    {
+        try
+        {
+            if (Hooks.TryServer(__instance, out var server, out bool paused))
+                Watchdog(server, paused);
+        }
+        catch (Exception e) { SafetyError("watchdog prefix", e); }
+    }
+
+    private static void SafetyError(string where, Exception e)
+    {
+        _watchdogBroken = true;
+        if (_safetyErrorLogged) return;
+        _safetyErrorLogged = true;
+        Log.Write($"Funded link safety error in {where}; links fail closed: {e}");
     }
 
     private static void CloseNode(Session server, Entity block, string reason)
@@ -187,34 +235,54 @@ internal static class FundedLink
             $"TX {Mw(l.LastTx)} MW · RX {Mw(-l.LastRx)} MW · buffer {Fx.Dec(l.Buffer):0.0} kJ · delivered {Fx.Dec(l.Debit) / 3600m:0.000} kWh · error {l.ConservationError}{(l.Mode == FundedMode.Faulted ? " · FAULT" : "")}");
     }
 
-    // ------------------------------------------------------------------ watchdog (Scene.Tick prefix, own feature)
+    // ------------------------------------------------------------------ watchdog (Scene.Tick prefix, raw patch)
 
     internal static void Watchdog(Session server, bool paused)
     {
+        if (!ReferenceEquals(_session, server))
+            return;   // the postfix owns session changes
+        _seq++;
+        _previousPrefixPaused = _prefixPaused;
+        _prefixPaused = paused;
         try
         {
-            if (!ReferenceEquals(_session, server))
-                return;   // the postfix owns session changes
-            _seq++;
-            _previousPrefixPaused = _prefixPaused;
-            _prefixPaused = paused;
             foreach (var link in Links.Values)
             {
-                if (!link.Ledger.IsStale(_seq))
-                    continue;
                 // The jobs of tick _seq have not run: the node flows still hold publication _seq - 1.
-                bool creditable = !_previousPrefixPaused && !paused, debitable = !_previousPrefixPaused || !paused;
-                var (ptx, prx, present) = Observe(server, link);
-                var writes = link.Ledger.Settle(_seq - 1, ptx, prx, creditable, debitable, false, present, byWatchdog: true);
-                Apply(server, link, writes);
-                Log.Write($"WATCHDOG: funded link {Short(link.Id)} publication {_seq - 1} was not settled; settled here and both outputs zeroed before this tick's solve. {link.Ledger.Summary()}");
+                var writes = link.Ledger.Watch(_seq, _previousPrefixPaused, paused, () => Observe(server, link));
+                if (writes is null)
+                    continue;
+                Apply(server, link, writes.Value);
+                if (link.WatchdogLogs++ < 3 || _seq % 60 == 0)
+                    Log.Write($"WATCHDOG: funded link {Short(link.Id)} publication {_seq - 1} was not settled; both outputs zeroed before this tick's solve. {link.Ledger.Summary()}");
             }
+            Sweep(server);
+            if (LinkFeature is not { On: true })
+                CloseRetired(server);
         }
         catch (Exception e)
         {
-            // Never throw from a prefix: that would skip the game's tick. The settlement fails closed instead.
-            _watchdogBroken = true;
-            Log.Write($"WATCHDOG failed: {e}");
+            // Never throw from a prefix: that would skip the game's tick. Zero every node and fail closed.
+            SafetyError("watchdog", e);
+            foreach (var link in Links.Values)
+            {
+                try { link.Ledger.Emergency("watchdog error"); Apply(server, link, new FundedWrites(0, 0)); }
+                catch (Exception z) { Log.Write($"Emergency zeroing failed for {Short(link.Id)}: {z.Message}"); }
+            }
+        }
+    }
+
+    /// <summary>Link feature off: the settlement postfix is gone. Close each node once its ledger has retired.</summary>
+    private static void CloseRetired(Session server)
+    {
+        foreach (var link in Links.Values)
+        {
+            if (link.Ledger.NeedsNodes && !link.Ledger.Retired || link.TxNode is null && link.RxNode is null)
+                continue;
+            link.Want = false;
+            if (link.TxBlock is { } tx) CloseNode(server, tx, "link feature off, ledger retired");
+            if (link.RxBlock is { } rx) CloseNode(server, rx, "link feature off, ledger retired");
+            link.TxNode = link.RxNode = null;
         }
     }
 
@@ -234,10 +302,9 @@ internal static class FundedLink
             _prefixPaused = paused;
         }
         _postfixSeq = _seq;
-        bool failClosed = _watchdogLost || _watchdogBroken || Watchdogs is not { On: true };
+        bool failClosed = _watchdogLost || _watchdogBroken || !_safetyInstalled;
         bool creditable = !paused && !_prefixPaused, debitable = !paused || !_prefixPaused;
 
-        Sweep(server);
         ApplyTopology();
         foreach (var link in Links.Values)
         {
@@ -287,10 +354,19 @@ internal static class FundedLink
 
     private static string? FaultInjection(Session server, Link link)
     {
-        if (!_allowFaultInjection || link.Injected || !link.Want || link.Ledger.Mode != FundedMode.Active ||
-            link.TxBlock?.TryGet<FunctionalBlockComponent>() is not { } tx)
+        if (!_allowFaultInjection || !link.Want || link.TxBlock?.TryGet<FunctionalBlockComponent>() is not { } tx)
             return null;
         string name = tx.DisplayName.RawText ?? "";
+        // [LPT KILL] throws every settlement until SE2Core switches the link feature off (5 errors): the
+        // watchdog alone must then retire the ledger and close both nodes.
+        if (name.Contains("[LPT KILL]"))
+        {
+            if (!link.Injected) Log.Write($"FAULT INJECTION (kill link feature) on funded link {Short(link.Id)} at tick {_seq}. {link.Ledger.Summary()}");
+            link.Injected = true;
+            return "throw";
+        }
+        if (link.Injected || link.Ledger.Mode != FundedMode.Active)
+            return null;
         string? kind = name.Contains("[LPT SKIP]") ? "skip" : name.Contains("[LPT THROW]") ? "throw" : null;
         if (kind is null)
             return null;

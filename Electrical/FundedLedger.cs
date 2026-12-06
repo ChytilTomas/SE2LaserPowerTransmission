@@ -63,6 +63,16 @@ internal sealed record FundedConfig(long RatedRaw, long EfficiencyRaw)
     /// <summary>TX never requests more than rated output divided by efficiency.</summary>
     public long MaxDemand => DivCeil(RatedRaw, EfficiencyRaw);
 
+    /// <summary>TX link consumer: adaptive, consumer priority 0 (served after every prioritised consumer).</summary>
+    public const ushort TxConsumerPriority = 0;
+    /// <summary>
+    /// RX link producer priority. Group key = (priority*2+adaptive)*4+role; lower keys absorb the surplus first,
+    /// so a producer with a lower key is throttled first. Vanilla: battery storage 5 (key 46), reactor/engine
+    /// converter 6 (key 51), solar/wind 10 (key 87). 9 (key 79): Auto batteries (5) fill from the link, the link
+    /// is used before reactors (6) and after solar/wind (10). Priority 1 (key 15) left Auto batteries uncharged.
+    /// </summary>
+    public const ushort RxProducerPriority = 9;
+
     public static long DivCeil(long flow, long eff) => eff <= 0 ? 0 : checked((flow * Fx.One + eff - 1) / eff);
 
     public static FundedConfig Create(decimal capacityKW, decimal efficiency)
@@ -191,6 +201,28 @@ internal sealed class FundedLedger(FundedConfig config)
             _quietTicks = 0;
         }
         return Control(prx);
+    }
+
+    /// <summary>
+    /// Independent watchdog (Scene.Tick prefix): settle a publication nobody settled and fail closed.
+    /// Brackets: credit only if both prefix samples were unpaused, debit if either was. An observation error
+    /// cannot settle; it latches a fault and returns zero writes (the publication stays unsettled).
+    /// </summary>
+    public FundedWrites? Watch(long seq, bool previousPaused, bool paused, Func<(long Ptx, long Prx, bool RxPresent)> observe)
+    {
+        if (!IsStale(seq)) return null;
+        (long Ptx, long Prx, bool RxPresent) o;
+        try { o = observe(); }
+        catch (Exception e) { return Emergency($"watchdog error: {e.GetType().Name}"); }
+        return Settle(seq - 1, o.Ptx, o.Prx, !previousPaused && !paused, !previousPaused || !paused, false, o.RxPresent, byWatchdog: true);
+    }
+
+    /// <summary>Fail closed without settling: latch a fault and zero both outputs.</summary>
+    public FundedWrites Emergency(string reason)
+    {
+        Fault(reason);
+        _quietTicks = 0;
+        return new(CapWritten != 0 ? SetCap(0) : null, DemandWritten != 0 ? SetDemand(0) : null);
     }
 
     /// <summary>Latch a fault: outputs go to zero and stay there for this ledger.</summary>
