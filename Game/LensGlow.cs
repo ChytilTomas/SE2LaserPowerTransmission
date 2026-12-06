@@ -33,7 +33,10 @@ internal static class LensGlow
     private static readonly List<Frame> Frames = new();
 
     // Diagnostic switch (off): logging and test discs that isolated the invisibility cause (see STATUS 2026-12-06).
-    internal static readonly bool Diagnostic = false;
+    internal static readonly bool Diagnostic = true;
+    // Reference disc: the round-3 disc that was seen stable (r 0.12 m, alpha 1, double-sided, 0.15 m out along the lens axis),
+    // drawn 0.35 m to the side of the intended sphere so the two can be compared in the same view.
+    private const bool ReferenceDisc = true;
     private static readonly Dictionary<string, long> LastLog = new();
 
     internal static void Diag(string key, string message)
@@ -95,15 +98,12 @@ internal static class LensGlow
                 Diag("draw", $"Draw frames={Frames.Count} level={f.Level:F2} centre={f.Centre} cameraDist={(f.Centre - ui.CameraTransform).Length():F1} " +
                     $"camForward={camForward} beamStart={(reference.HasValue ? reference.Value.ToString() : "none")} " +
                     $"deltaToBeamStart={(reference.HasValue ? (f.Centre - reference.Value).Length().ToString("F3") : "n/a")} source={(link is not null ? "active" : pend is not null ? "pending" : "none")}");
-            foreach (var f in Frames)
-                DrawDiagnostic(ui, f.Centre, camForward, f.Forward);
         }
         double time = Environment.TickCount64 / 1000.0;
         foreach (var f in Frames)
         {
             if (f.Level < 0.03f || (f.Centre - ui.CameraTransform).LengthSquared() > 90 * 90)
                 continue;
-            if (Diagnostic) Diag("sphere", $"intended sphere submitted level={f.Level:F2} radius={MaxRadius:F2}");
             float level = Math.Clamp(f.Level, 0f, 1f);
             float size = level <= 0.85f ? 0.1f + 0.8f * level / 0.85f : 0.9f + 0.1f * (level - 0.85f) / 0.15f;
             float alpha = Math.Clamp(level * 1.3f, 0f, 1f);
@@ -111,8 +111,15 @@ internal static class LensGlow
             // single-winding discs vanished/changed opacity (culling). So: double-sided, centred one radius out along the
             // lens axis, which keeps the camera-facing disc clear of the lens plane from any angle and inside the barrel lip.
             double radius = MaxRadius * size;
-            if (!Diagnostic)
-                DrawDisc(ui, f.Centre + f.Forward * radius, camForward, radius, alpha, doubleSided: true);
+            if (Diagnostic)
+                Diag("sphere", $"intended sphere level={f.Level:F2} size={size:F2} radius={radius:F3} alpha={alpha:F2} " +
+                    $"centre={f.Centre + f.Forward * radius} cameraDist={(f.Centre - ui.CameraTransform).Length():F1} cosViewAxis={Vector3D.Dot(f.Forward, camForward):F2}");
+            DrawDisc(ui, f.Centre + f.Forward * radius, camForward, radius, alpha, doubleSided: true);
+            if (ReferenceDisc)
+            {
+                var side = Vector3D.Normalize(Vector3D.Cross(camForward, Math.Abs(camForward.Z) > 0.95 ? new Vector3D(1, 0, 0) : new Vector3D(0, 0, 1)));
+                DrawDisc(ui, f.Centre + f.Forward * 0.15 + side * 0.35, camForward, 0.12, 1f, doubleSided: true);
+            }
 
             // Converging streaks on the lens face (radius 0.46 -> 0.06), brighter while charging.
             for (int i = 0; i < 12; i++)
