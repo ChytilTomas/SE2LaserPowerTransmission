@@ -1,5 +1,5 @@
 {
-  "allowFaultInjection": true,
+  "allowFaultInjection": false,
   "balance": {
     "minRangeMetres": 3,
     "maxRangeMetres": 50000,

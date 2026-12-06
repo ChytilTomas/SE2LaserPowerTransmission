@@ -88,6 +88,20 @@ internal sealed class WirelessLink(Guid id)
             mass = (float)__instance.Recipe.CriticalItems.AsReadOnlySpan()[0].Item.MassPerUnit;
     }
 
+    /// <summary>
+    /// Link feature switched off (errors): Tick no longer runs, so nothing else would stop the beam, the audio loops or the
+    /// status lights. Disconnect every link once and switch the lights off; the endpoints stay inert until the next session.
+    /// </summary>
+    internal static void AbortAll(string reason)
+    {
+        foreach (var (_, link) in Links.ToArray())
+            link.Disconnect(reason);
+        Links.Clear();
+        Statuses.Clear();
+        foreach (var endpoint in Endpoints.Values)
+            StatusIndicators.Set(WirelessPairing.Id(endpoint), endpoint.Data.GetWorldTransform().Position, LightState.Off, reason);
+    }
+
     internal static void Tick(Session server, bool paused)
     {
         if (!ReferenceEquals(_session, server))

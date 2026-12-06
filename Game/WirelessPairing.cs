@@ -747,9 +747,14 @@ internal static class WirelessPairing
         Row("Line of sight:", i => i.Link.Path);
 
         Group("Operating power", Role.Both);
+        Row("Resource:", _ => "Electricity");
         Row("State:", i => Mode(Own(i)));
-        Row("Required:", i => Units.Power(Required(i)));
-        Row("Supplied:", i => Units.Power(Supplied(i)));
+        // Same wording as the native consumer lines of other blocks (antenna, ...).
+        Row("Max Input:", i => Units.Power(i.Transmitter
+            ? FundedLink.Balance.TxActiveRaw(double.IsFinite(i.Link.Distance) ? (decimal)i.Link.Distance : FundedLink.Balance.MinDistanceM)
+            : FundedLink.Balance.RxActiveRaw));
+        Row("Current Max Input:", i => Units.Power(Required(i)));
+        Row("Current Input:", i => Units.Power(Supplied(i)));
 
         Group("Transmission", Role.Tx);
         Row("Power draw:", i => Units.Power(i.Power.TxDraw));

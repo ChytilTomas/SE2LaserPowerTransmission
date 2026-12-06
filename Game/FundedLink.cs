@@ -43,6 +43,7 @@ internal static class FundedLink
     private static bool _allowFaultInjection;
     /// <summary>The link feature (settlement postfix). When it is off the watchdog retires and closes every node.</summary>
     internal static Feature? LinkFeature;
+    private static bool _featureOffHandled;
     private static bool _safetyInstalled, _safetyErrorLogged, _killRequested;
 
     private static readonly Dictionary<Guid, Link> Links = new();
@@ -480,9 +481,16 @@ internal static class FundedLink
             Sweep(server);
             if (LinkFeature is not { On: true })
             {
+                if (!_featureOffHandled)
+                {
+                    _featureOffHandled = true;
+                    WirelessLink.AbortAll("link feature off");   // beam, audio and lights would otherwise stay on
+                }
                 CloseRetired(server);
                 CloseOperating(server);
             }
+            else
+                _featureOffHandled = false;
         }
         catch (Exception e)
         {
