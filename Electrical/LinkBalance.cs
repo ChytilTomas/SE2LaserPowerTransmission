@@ -226,6 +226,13 @@ internal static class Units
     public static string Distance(decimal metres) =>
         metres >= 1000m ? F(metres / 1000m, "0.###") + " km" : F(metres, "0.#") + " m";
 
+    /// <summary>Simulation ticks (60 per second) as m:ss or h:mm:ss.</summary>
+    public static string Duration(long ticks)
+    {
+        long seconds = Math.Max(0, ticks) / 60;
+        return seconds >= 3600 ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}" : $"{seconds / 60}:{seconds % 60:00}";
+    }
+
     public static string Percent(decimal fraction) => F(fraction * 100m, "0.##") + " %";
 }
 #endif

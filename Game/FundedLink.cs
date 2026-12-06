@@ -71,6 +71,8 @@ internal static class FundedLink
         public long ArmedAt, NextLog;
         public int WatchdogLogs;
         public FundedMode LoggedMode;
+        /// <summary>Statistics belong to one active transfer session: they restart whenever the link (re)activates.</summary>
+        public long SessionTicks, SessionBaseTx, SessionBaseRx, SessionBaseLoss;
     }
 
     /// <summary>Player settings and persisted totals of one endpoint block. Written on the server thread, read by the save serializer.</summary>
@@ -310,7 +312,7 @@ internal static class FundedLink
         OpState RxOp, long RxRequired, bool RxSupplied, string? RxDiagnostic,
         long TxDraw, long RxGross, long Efficiency, long Rated, long LossPower,
         long EnergyTx, long EnergyRx, long EnergyLoss,
-        TxSettings Settings, decimal? ChargePct, bool Limiting);
+        TxSettings Settings, decimal? ChargePct, bool Limiting, long SessionTicks);
 
     internal static LinkInfo Snapshot(Guid id, PowerableBlockComponent? tx, PowerableBlockComponent? rx, double distance)
     {
@@ -324,6 +326,9 @@ internal static class FundedLink
         bool active = l is not null && l.Mode == FundedMode.Active;
         long txDraw = active || l is { Mode: FundedMode.Draining } ? l!.LastTx : 0;
         long rxGross = active || l is { Mode: FundedMode.Draining } ? -l!.LastRx : 0;
+        // Session statistics: zero unless a transfer is running (or winding down).
+        bool live = l is { Mode: FundedMode.Active or FundedMode.Draining };
+        long sent = live ? l!.EnergyTx - link!.SessionBaseTx : 0, got = live ? l!.Debit - link!.SessionBaseRx : 0, lost = live ? l!.Loss - link!.SessionBaseLoss : 0;
         decimal? charge = settings.ProtectBattery && tx?.Grid?.Entity.TryGet<ConveyorSystemComponent>() is { } system ? BatteryChargePct(system) : null;
         bool limiting = link?.Guard.Limiting ?? (settings.ProtectBattery && charge is { } c && c < settings.MinBatteryPct);
         return new LinkInfo(l?.Mode ?? FundedMode.Idle, l?.FaultReason,
@@ -331,8 +336,7 @@ internal static class FundedLink
             re?.Op.State ?? OpState.Off, re?.Op.Demand ?? 0, re?.Op.Supplied ?? false, re?.Op.Diagnostic,
             txDraw, rxGross, eff, (long)(settings.OutputKW * Fx.One),
             txDraw - Fx.Mul(txDraw, eff),
-            tx is null ? 0 : Volatile.Read(ref StateOf(tx).Cumulative), rx is null ? 0 : Volatile.Read(ref StateOf(rx).Cumulative),
-            l?.Loss ?? 0, settings, charge, limiting);
+            sent, got, lost, settings, charge, limiting, live ? link!.SessionTicks : 0);
     }
 
     // ------------------------------------------------------------------ operating power (per endpoint)
@@ -590,6 +594,8 @@ internal static class FundedLink
                     link.Want && link.Rejection is null && !failClosed && ready, present, txAllowed: txAllowed);
                 Apply(server, link, writes);
                 SyncTotals(link);
+                if (creditable && link.Ledger.Mode == FundedMode.Active)
+                    link.SessionTicks++;
                 Report(link);
             }
             catch (Exception e)
@@ -748,6 +754,13 @@ internal static class FundedLink
         var l = link.Ledger;
         if (l.Mode != link.LoggedMode)
         {
+            if (l.Mode == FundedMode.Active && link.LoggedMode is FundedMode.Idle or FundedMode.Faulted)
+            {
+                link.SessionTicks = 0;
+                link.SessionBaseTx = l.EnergyTx;
+                link.SessionBaseRx = l.Debit;
+                link.SessionBaseLoss = l.Loss;
+            }
             Log.Write($"Funded link {Short(link.Id)} {link.LoggedMode} -> {l.Mode}{(l.FaultReason is { } r && l.Mode == FundedMode.Faulted ? $" ({r})" : "")}. {l.Summary()}");
             link.LoggedMode = l.Mode;
         }

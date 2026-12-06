@@ -813,11 +813,11 @@ internal static class WirelessPairing
         // Short label column, value column wraps instead of running out of the panel.
         void Row(string label, Func<InfoState, Val> text, Role? rowRole = null)
         {
-            var name = new TextBlock { Text = label, Foreground = Muted };
+            var name = new TextBlock { Text = label, Foreground = Muted, Margin = new Thickness(0, 0, 12, 0) };
             var value = new TextBlock { TextWrapping = TextWrapping.Wrap };
             name.Classes.Add("ResourceInfo");
             value.Classes.Add("ResourceInfo");
-            var host = new Grid { ColumnDefinitions = new ColumnDefinitions("120,*") };
+            var host = new Grid { ColumnDefinitions = new ColumnDefinitions { new ColumnDefinition(GridLength.Auto) { SharedSizeGroup = "label" }, new ColumnDefinition(GridLength.Star) } };
             Grid.SetColumn(value, 1);
             host.Children.Add(name);
             host.Children.Add(value);
@@ -846,9 +846,9 @@ internal static class WirelessPairing
                 return new("● " + Short(c), Amber);
             return new("✗ " + Short(c), Red);
         });
-        Row("Receiver", i => i.Paired ? Plain(Short(i.Partner)) : new("None", Muted), Role.Tx);
-        Row("Transmitter", i => i.Paired ? Plain(Short(i.Partner)) : new("None", Muted), Role.Rx);
-        Row("Distance", i => double.IsFinite(i.Link.Distance) ? Plain(Units.Distance((decimal)i.Link.Distance)) : new("-", Muted));
+        Row("To", i => i.Paired ? Plain(Short(i.Partner)) : new("None", Muted), Role.Tx);
+        Row("From", i => i.Paired ? Plain(Short(i.Partner)) : new("None", Muted), Role.Rx);
+        Row("Range", i => double.IsFinite(i.Link.Distance) ? Plain(Units.Distance((decimal)i.Link.Distance)) : new("-", Muted));
         Row("Aim", i => i.Link.Alignment == "Aligned" ? new("✓ Aligned", Green) : i.Link.Alignment == "Unavailable" ? new("-", Muted) : new("… " + Short(i.Link.Alignment), Amber));
         Row("Path", i => i.Link.Path switch
         {
@@ -860,32 +860,34 @@ internal static class WirelessPairing
         Row("Max", i => Plain(Units.Power(i.Transmitter
             ? FundedLink.Balance.TxActiveRaw(double.IsFinite(i.Link.Distance) ? (decimal)i.Link.Distance : FundedLink.Balance.MinDistanceM)
             : FundedLink.Balance.RxActiveRaw)));
-        Row("Requested", i => Required(i) > 0 ? Plain(Units.Power(Required(i))) : new("0", Muted));
-        Row("Received", i => Required(i) == 0 ? new("0", Muted)
+        Row("Asked", i => Required(i) > 0 ? Plain(Units.Power(Required(i))) : new("0", Muted));
+        Row("Got", i => Required(i) == 0 ? new("0", Muted)
             : Supplied(i) >= Required(i) ? new($"✓ {Units.Power(Supplied(i))}", Green)
             : new($"✗ {Units.Power(Supplied(i))} of {Units.Power(Required(i))}", Red));
 
         Group("TRANSMIT ▲", Role.Tx);
-        Row("Link draw", i => i.Power.TxDraw > 0 ? new(Units.Power(i.Power.TxDraw), Green) : new("0", Muted));
-        Row("Total draw", i => Plain(Units.Power(Supplied(i) + i.Power.TxDraw)));
-        Row("Efficiency", i => Plain(Units.Percent(Fx.Dec(i.Power.Efficiency))));
+        Row("Draw", i => i.Power.TxDraw > 0 ? new(Units.Power(i.Power.TxDraw), Green) : new("0", Muted));
+        Row("Total", i => Plain(Units.Power(Supplied(i) + i.Power.TxDraw)));
+        Row("Eff.", i => Plain(Units.Percent(Fx.Dec(i.Power.Efficiency))));
         Row("Loss", i => i.Power.LossPower > 0 ? new(Units.Power(i.Power.LossPower), Amber) : new("0", Muted));
-        Row("Max output", i => Plain(Units.Power(i.Power.Rated)));
+        Row("Limit", i => Plain(Units.Power(i.Power.Rated)));
 
         Group("RECEIVE ▼", Role.Rx);
         Row("Gross", i => i.Power.RxGross > 0 ? new(Units.Power(i.Power.RxGross), Green) : new("0", Muted));
-        Row("Net to grid", i => Plain(Units.Power(i.Power.RxGross - Supplied(i))));
-        Row("Efficiency", i => Plain(Units.Percent(Fx.Dec(i.Power.Efficiency))));
+        Row("Net", i => Plain(Units.Power(i.Power.RxGross - Supplied(i))));
+        Row("Eff.", i => Plain(Units.Percent(Fx.Dec(i.Power.Efficiency))));
 
-        Group("ENERGY", Role.Both);
-        Row("Sent", i => Plain(Units.Energy(i.Power.EnergyTx)), Role.Tx);
-        Row("Lost", i => Plain(Units.Energy(i.Power.EnergyLoss)), Role.Tx);
-        Row("Received", i => Plain(Units.Energy(i.Power.EnergyRx)), Role.Rx);
+        // One transfer session: restarts on every (re)activation, zero while no transfer runs.
+        Group("SESSION", Role.Both);
+        Row("Time", i => i.Power.SessionTicks > 0 ? new(Units.Duration(i.Power.SessionTicks), Green) : new("-", Muted));
+        Row("Sent", i => i.Power.SessionTicks > 0 ? Plain(Units.Energy(i.Power.EnergyTx)) : new("-", Muted), Role.Tx);
+        Row("Lost", i => i.Power.SessionTicks > 0 ? Plain(Units.Energy(i.Power.EnergyLoss)) : new("-", Muted), Role.Tx);
+        Row("Got", i => i.Power.SessionTicks > 0 ? Plain(Units.Energy(i.Power.EnergyRx)) : new("-", Muted), Role.Rx);
 
         Group("BATTERY GUARD", Role.Tx);
         Row("Mode", i => !i.Power.Settings.ProtectBattery ? new("○ Off", Muted)
             : i.Power.Limiting ? new("▼ Limiting", Red) : new("● Active", Green));
-        Row("Minimum", i => i.Power.Settings.ProtectBattery ? Plain($"{i.Power.Settings.MinBatteryPct:0} %") : new("-", Muted));
+        Row("Min", i => i.Power.Settings.ProtectBattery ? Plain($"{i.Power.Settings.MinBatteryPct:0} %") : new("-", Muted));
         Row("Charge", i => !i.Power.Settings.ProtectBattery ? new("-", Muted)
             : i.Power.ChargePct is { } charge ? new($"{charge:0.#} %", i.Power.Limiting ? Red : Green) : new("No batteries", Muted));
 
@@ -906,6 +908,7 @@ internal static class WirelessPairing
         });
 
         var panel = new StackPanel { IsVisible = false };
+        Grid.SetIsSharedSizeScope(panel, true);
         foreach (var (group, _) in groups)
             panel.Children.Add(group);
         scroll.Content = null;

@@ -194,6 +194,7 @@ internal static class BalancePure
         Check.True(Units.Energy(3_600_000_000_000) == "1 MWh", "1000 kWh = 1 MWh");
         Check.True(Units.Energy(0) == "0 kWh", "0 kWh");
         Check.True(Units.Energy(3_600_000_000_000_000) == "1 GWh", "1000 MWh = 1 GWh");
+        Check.True(Units.Duration(0) == "0:00" && Units.Duration(65 * 60) == "1:05" && Units.Duration(3661L * 60) == "1:01:01" && Units.Duration(-5) == "0:00", "session duration format");
         Check.True(Units.Distance(49_999) == "49.999 km" && Units.Distance(250) == "250 m", "distance units");
         Check.True(Units.Percent(0.85m) == "85 %" && Units.Percent(0.915m) == "91.5 %", "percent");
     }
