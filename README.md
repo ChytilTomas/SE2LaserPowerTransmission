@@ -1,50 +1,104 @@
-# SE2LaserPowerTransmission
+# Laser Power Transmission for Space Engineers 2
 
-Space Engineers 2 prototype plugin. TODO: one line on what the player gets.
+Directional wireless power for **Space Engineers 2**: a **Laser Transmitter (TX)** and a **Laser Receiver (RX)** block that
+move electrical power between two separate static grids over 3 m to 50 km, as long as the two dishes can see each other.
 
-## Before you run it
+> **v1.0.0-rc1 is a release candidate.** It was developed and tested in-game in **single-player Survival** only. The
+> packaged release ZIP itself was **not** launched in game; it is built from the same sources as the tested build.
+> Multiplayer, dedicated servers and large worlds are untested. See [Known limitations](#known-limitations).
 
-This is a prototype plugin, not part of the game. A plugin is code that runs inside Space
-Engineers 2 with the same access to your PC as any program you start, and it is not signed or
-checked by anyone. Only run it if you trust the person who gave you this zip, and back up any
-save you care about first.
+## Features
 
-## Try it
+- Two new blocks (category *Laser Power*): TX and RX with native-style models, build stages, damage visuals, icons,
+  recipes and descriptions. Dish and yoke track the partner and park when unpaired.
+- Pair a TX with one RX from the terminal. Pairing, aim, output limit and battery protection survive save/load, grid
+  splits, docking and merging. Copies and blueprints start unpaired.
+- Line-of-sight check with a visible beam, status lights and positional audio (power-up, hum loop, power-down, blocked).
+- Real, accounted power: the receiver only outputs what the transmitter was paid for; losses grow with distance
+  (98 % efficiency near, 85 % at 50 km). A watchdog zeroes both ends if the link logic ever fails.
+- Terminal configuration: maximum output (100 kW steps, up to 50 MW) and optional battery protection with a minimum charge.
+- Info panel with link state, partner, distance, power and per-session totals.
 
-1. Unzip anywhere.
-2. Double-click `launch.cmd`. It finds Space Engineers 2 through Steam and starts it with the plugin.
-   If it can't find Steam, run `.\find-game.ps1 -SteamDir "<folder containing steam.exe>"` once in PowerShell.
-3. Load a world. TODO: what to do in game to see it.
+## Requirements
 
-Prefer starting from Steam? Add this to the game's Launch Options instead:
-`-plugins:"C:\full\path\to\SE2LaserPowerTransmission.dll"`
+- Space Engineers 2 (Steam), build **4.0.0.3169** (see `built-for.txt` in the package). Other builds are unverified; a
+  different game build may break it.
+- Windows. Plugins are unsigned code with full access to your PC: run them only if you trust the source and back up saves.
 
-## What it does
+## Installation
 
-TODO: short bullets, player-facing.
+1. Download `LaserPowerTransmission-v1.0.0-rc1.zip` from the [Releases](../../releases) page and check it against
+   `LaserPowerTransmission-v1.0.0-rc1.zip.sha256`.
+2. Unzip anywhere and double-click `launch.cmd`. It finds the game through Steam and starts it with the plugin and the mod.
+   If Steam is not found, run `.\find-game.ps1 -SteamDir "<folder containing steam.exe>"` once in PowerShell.
+3. Manual launch (e.g. a Steam launch option):
+   `"-plugins:<dir>\SE2LaserPowerTransmission.dll" "-projectPaths:<game>\GameData\Vanilla\Vanilla.vrgproj;<dir>\Mod\LaserPowerEndpoints.vrgproj"`
 
-## Keys
+Logs: `%APPDATA%\SpaceEngineers2\LaserPowerTransmission\`.
 
-TODO: one line per key (default key - what it does - its id).
+## Usage
 
-To rebind, create `keys.json` next to `SE2LaserPowerTransmission.dll`, e.g. `{"toggle": "Keyboard::F6"}`.
+1. In Survival, build a **Laser Transmitter** on one static grid and a **Laser Receiver** on another (both need their grid's
+   operating power: TX 250 kW to 2.5 MW depending on output, RX 50 kW; standby 10 kW).
+2. Open the TX terminal, select the RX in the *Laser Power* area and press **Pair**. Pairing is refused if the TX grid
+   cannot supply the operating power.
+3. Optionally set *Max output* and enable *Battery protection* with a minimum charge.
+4. Keep the path between the dishes clear. The right-hand panel shows aim, clear/blocked, distance and power.
 
-## Known limits
+## Configuration
 
-- Prototype: single player only unless stated otherwise.
-- Built against Space Engineers 2 4.0.0.3169 (Steam). A game update can break it.
+`directional-power.json` next to the plugin DLL (all values have defaults; `balance` keys):
 
-## Logs
+| Key | Default | Meaning |
+|---|---|---|
+| `minRangeMetres` / `maxRangeMetres` | 3 / 50000 | Allowed link distance |
+| `maxGrossRxMW` | 50 | Largest transmitted power |
+| `txStandbyKW` / `rxStandbyKW` | 10 / 10 | Standby draw |
+| `rxActiveKW` | 50 | RX operating power |
+| `txActiveMinKW` / `txActiveMaxKW` | 250 / 2500 | TX operating power range |
+| `efficiencyNear` / `efficiencyFar` | 0.98 / 0.85 | Efficiency at minimum / maximum range |
+| `startHoldSeconds`, `shutdownSeconds`, `recoveryHoldSeconds` | 1, 0.5, 5 | Start, shutdown and recovery holds |
+| `defaultMinBatteryPercent`, `batteryResumeMarginPercent` | 25, 3 | Battery protection defaults |
+| `minOutputKW`, `outputStepKW` | 100, 100 | Output limit range and step |
 
-- Plugin: `%APPDATA%\SpaceEngineers2\LaserPowerTransmission\`
-- Game: `%APPDATA%\SpaceEngineers2\Temp\Logs\` (search for "Plugin NOT loaded" if nothing happens)
+`audio.json` and `beam.json` tune sound and beam look. Changing balance values does not update the block descriptions.
 
-## Third-party
+## Compatibility
 
-Uses [Harmony](https://github.com/pardeike/Harmony) (`0Harmony.dll`), MIT licence - see
-`0Harmony-LICENSE.txt`.
+Single-player Survival on game build 4.0.0.3169. Adds two blocks and a recipe/unlock set through a native mod project; the
+plugin patches the game with Harmony. Not tested with other plugins or mods.
 
-## Build from source
+## Known limitations
 
-`run-game.ps1` builds, deploys a copy to `bin\Deploy` and launches the game.
-`package.ps1` makes the shareable zip in `dist\`.
+- **Tested:** single-player Survival, two static grids, save/reload, copy/paste and blueprints, grid split, destruction, docking.
+- **Not tested:** the packaged ZIP itself, multiplayer, dedicated servers, relays (chains of links), large worlds.
+- Endpoints are found by scanning the world's conveyor entities every tick, so cost grows with world size.
+- Pairing data is stored in the block name in the save (visible as text if the plugin is later removed).
+- Both endpoints must be on separate static grids; one link per TX and RX.
+- The content exporter reports mesh-budget warnings (LOD/material counts) for the fractured and damaged models.
+
+## Planned / ideas (not promises)
+
+- Multiplayer and dedicated server validation.
+- Link chains (relays) and per-link statistics UI.
+- Cheaper endpoint discovery for very large worlds.
+- Copying output and battery settings with blueprints.
+- Per-part damage visuals for the dish and yoke.
+
+## Building from source
+
+Requires the retail game, the Space Engineers 2 Mod SDK (for the mod export), .NET SDK 9+ and Node.js (model scripts only).
+`Game2Dir.local.props` is created on first build.
+
+```powershell
+./build-prototype.ps1        # plugin, bin\Build\DirectionalPowerPrototype
+./deploy-prototype.ps1       # export the mod with the SDK and deploy to bin\DirectionalPowerPrototype
+./launch-prototype.ps1       # start the game with plugin and mod
+./package-rc.ps1             # release package under dist\ (fault injection compiled out)
+dotnet run --project checks/FundedLink -p:Game2Dir="<Game2 dir>" -- "<Game2 dir>"   # offline regression tests
+```
+
+## Licence
+
+[MIT](LICENSE). Third-party components: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Unofficial; not affiliated with
+Keen Software House.

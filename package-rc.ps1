@@ -27,6 +27,7 @@ Get-ChildItem $out -File | Where-Object { $_.Extension -eq '.pdb' } | Remove-Ite
 foreach ($f in 'launch.cmd', 'launch.ps1', 'README.md') { Copy-Item (Join-Path $repo "release\$f") $out }
 Copy-Item (Join-Path $repo 'tools\find-game.ps1') $out
 Copy-Item (Join-Path $repo 'tools\0Harmony-LICENSE.txt') $out
+foreach ($f in 'LICENSE', 'THIRD_PARTY_NOTICES.md') { Copy-Item (Join-Path $repo $f) $out }
 Set-Content (Join-Path $out 'built-for.txt') (Get-Item (Join-Path $game2 'Game2.Simulation.dll')).VersionInfo.FileVersion -Encoding ascii
 
 # Verify: required files, no diagnostics strings in the plugin, no leftovers.

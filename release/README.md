@@ -3,6 +3,8 @@
 Space Engineers 2 plugin and mod: a directional laser transmitter (TX) and receiver (RX) that move electrical power
 between two separate static grids, 3 m to 50 km, with line of sight. Built for the game build in `built-for.txt`.
 
+Licence: MIT (see `LICENSE`, `THIRD_PARTY_NOTICES.md`). Not tested in game as a package; see Known limitations.
+
 A plugin is unsigned code with the same access to your PC as any program you start. Run it only if you trust the sender,
 and back up saves you care about.
 
