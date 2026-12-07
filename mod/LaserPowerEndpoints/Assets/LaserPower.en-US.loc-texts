@@ -2,6 +2,7 @@
   "LPT_Transmitter": "Laser Power Transmitter",
   "LPT_Receiver": "Laser Power Receiver",
   "LPT_Category": "Laser Power",
-  "LPT_TransmitterDesc": "Sends power to a laser power receiver.",
-  "LPT_ReceiverDesc": "Receives power from a laser power transmitter."
+  "LPT_TransmitterDesc": "Beams electricity to one paired Laser Power Receiver over a directional laser link. Pair it from the terminal; the dish then tracks its partner automatically. Needs a clear line of sight (terrain, grids and other blocks interrupt the link) and a distance of 3 m to 50 km. It draws power from its own grid: 10 kW on standby and 250 kW (close) to 2.5 MW (50 km) while transmitting, and must hold that supply before it starts. The power the receiver delivers, plus link losses, is drawn from the transmitter grid.",
+  "LPT_ReceiverDesc": "Receives the beam of one paired Laser Power Transmitter and feeds the electricity into its own grid. Place it where the dish can see the transmitter; the link only works with a clear line of sight within 3 m to 50 km. Delivers up to 50 MW (set the output limit in the terminal, 100 kW steps) at 98% efficiency close up, falling to 85% at 50 km. It needs 10 kW on standby and 50 kW while receiving from its own grid, and must hold that supply before the link starts. Battery protection stops the transfer when your batteries run low.",
+  "LPT_CategoryTip": "Directional wireless electricity: a transmitter and a receiver with line of sight transfer power between two separate grids, up to 50 km."
 }

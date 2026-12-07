@@ -12,10 +12,10 @@
       "Guid": "edf520bd-291f-536a-97f2-e3c45d32de24",
       "UIData": {
         "Name": "LPT_Transmitter",
-        "Icon": "{G}ba365f72-54de-4ba7-991b-d64c7a833521"
+        "Icon": "{G}30e77a08-ae87-5703-8e22-9a0377c2b749"
       },
       "PlacerDefinition": "51924c28-667d-475c-8240-b816be11cf97",
-      "Recipe": "cc05e15b-91a9-4ad0-801d-affb89d46937",
+      "Recipe": "e1fb6d9d-231a-5315-8881-864dc5b631d1",
       "BlockKind": "b9c765c6-b732-502d-ac75-3bd8cbd3115c"
     },
     "DefinitionType": "Game2:Keen.Game2.Simulation.WorldObjects.CubeBlocks.PowerableBlockDefinition",

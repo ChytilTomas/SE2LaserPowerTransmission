@@ -8,7 +8,7 @@
   "$Value": {
     "Guid": "407017d5-ca63-52d8-879c-c3091865a79c",
     "Name": "LPT_Category",
-    "Tooltip": "LPT_Category",
+    "Tooltip": "LPT_CategoryTip",
     "Order": 100,
     "Categories": [
       {

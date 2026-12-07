@@ -9,13 +9,49 @@
     "Guid": "cc05e15b-91a9-4ad0-801d-affb89d46937",
     "CriticalItems": [
       {
-        "Key": "7544b2b2-5b5b-4409-99b3-53ae6342e71b",
+        "Key": "873230ac-7b90-5ebd-840a-a14415a7cb42",
         "Value": {
-          "Item": "292eba9e-e5f8-4951-8038-e476a677b584",
-          "Amount": 20
+          "Item": "471510bf-8796-4252-b2c4-536782f91fd6",
+          "Amount": 5
+        }
+      },
+      {
+        "Key": "17d067d0-e131-5901-805c-d075f7f153b0",
+        "Value": {
+          "Item": "13fe6b89-4d27-4291-88c0-d0ba06065fa0",
+          "Amount": 2
+        }
+      },
+      {
+        "Key": "5bbcafb5-e1c9-52c4-84b0-229ec5f44d13",
+        "Value": {
+          "Item": "828c2c1e-25e0-44c7-870a-a20810725726",
+          "Amount": 1
+        }
+      },
+      {
+        "Key": "acce4884-88a7-50d6-8a1d-4e1c27adf574",
+        "Value": {
+          "Item": "8d182ce6-7806-49bd-ac72-827bb697d24a",
+          "Amount": 1
+        }
+      },
+      {
+        "Key": "dab5ef90-55aa-5374-87b2-0562dbafabe7",
+        "Value": {
+          "Item": "d92a5083-ff39-4fd9-a876-fef754d08c13",
+          "Amount": 3
         }
       }
     ],
-    "OptionalItems": []
+    "OptionalItems": [
+      {
+        "Key": "6a07ad33-7f53-5a33-8957-51cf1130c198",
+        "Value": {
+          "Item": "471510bf-8796-4252-b2c4-536782f91fd6",
+          "Amount": 4
+        }
+      }
+    ]
   }
 }
