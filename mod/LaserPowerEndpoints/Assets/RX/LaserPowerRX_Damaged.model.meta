@@ -1,0 +1,45 @@
+{
+  "$Bundles": {
+    "Game2": "4.0.0.3169",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.0.0.3169"
+  },
+  "$Type": "VRage:Keen.VRage.ContentPipeline.Metafiles.MetaData",
+  "$Value": {
+    "AssetID": "2c8ecac7-4ad1-5688-8e5a-d6a6793353b5",
+    "InternalItems": [
+      {
+        "$Type": "VRage:Keen.VRage.ContentPipeline.Project.Structure.FileInfoMetaDataItem",
+        "FileHash": "sgDt2/E+ta8sphB/aaJUbg=="
+      },
+      {
+        "$Type": "VRage:Keen.VRage.ContentPipeline.Project.Features.AssetProcessing.AssetProcessingMetaDataItem",
+        "ProcessorInfo": {
+          "Version": 40,
+          "Identifier": "P_MODEL"
+        },
+        "ContentFiles": {
+          "MainOutput": {
+            "FileHash": "OfXGE/pRVK7YhRwC4mjlBw==",
+            "FileName": "LaserPowerRX_Fractured.vrm"
+          },
+          "AdditionalOutputs": []
+        },
+        "Problems": [],
+        "DependenciesHashes": [
+          {
+            "Guid": "42d870da-8ae2-53ce-b2aa-c4e2b71b32c3",
+            "Hash": "20X9U4o2NCv3EPQi5XAfqQ=="
+          },
+          {
+            "Guid": "d807dbe2-e4f5-5324-b7fb-bc80417238c9",
+            "Hash": "3vcEvuMxGvgb3/+S0cGOQg=="
+          }
+        ],
+        "AssetHash": "u30qsf88xj/a3l2Zm96vXA==",
+        "OverrideDetachedState": false,
+        "IgnoredErrors": "None"
+      }
+    ]
+  }
+}
