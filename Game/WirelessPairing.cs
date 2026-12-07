@@ -800,15 +800,15 @@ internal static class WirelessPairing
         };
     }
 
-    // Tabler outline icons (MIT), 24x24 grid, 2 px round stroke: broadcast = transmitter, satellite = receiver,
+    // Tabler outline icons (MIT), 24x24 grid, round stroke (arcs pre-converted to cubic curves, lines only: no arc rendering involved): broadcast = transmitter, satellite = receiver,
     // target = aimed, eye / eye-off = clear / blocked path, alert-triangle = problem. Drawn from paths so nothing
     // depends on the game font having the glyph.
-    private const string TxIcon = "M18.364 19.364a9 9 0 1 0 -12.728 0M15.536 16.536a5 5 0 1 0 -7.072 0M12 13m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0";
-    private const string RxIcon = "M3.707 6.293l2.586 -2.586a1 1 0 0 1 1.414 0l5.586 5.586a1 1 0 0 1 0 1.414l-2.586 2.586a1 1 0 0 1 -1.414 0l-5.586 -5.586a1 1 0 0 1 0 -1.414zM6 10l-3 3l3 3l3 -3M10 6l3 -3l3 3l-3 3M12 12l1.5 1.5M14.5 17a2.5 2.5 0 0 0 2.5 -2.5M15 21a6 6 0 0 0 6 -6";
-    private const string AimIcon = "M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0";
-    private const string EyeIcon = "M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6";
-    private const string EyeOffIcon = "M10.585 10.587a2 2 0 0 0 2.829 2.828M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87M3 3l18 18";
-    private const string WarnIcon = "M12 9v4M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0zM12 16h.01";
+    private const string TxIcon = "M18.364 19.364C21.879 15.849 21.879 10.151 18.364 6.636C14.849 3.121 9.151 3.121 5.636 6.636C2.121 10.151 2.121 15.849 5.636 19.364M15.536 16.536C17.488 14.583 17.488 11.418 15.535 9.465C13.583 7.513 10.417 7.513 8.465 9.465C6.512 11.418 6.512 14.583 8.464 16.536M11 13C11 13.552 11.448 14 12 14C12.552 14 13 13.552 13 13C13 12.448 12.552 12 12 12C11.448 12 11 12.448 11 13";
+    private const string RxIcon = "M3.707 6.293L6.293 3.707C6.683 3.317 7.317 3.317 7.707 3.707L13.293 9.293C13.683 9.683 13.683 10.317 13.293 10.707L10.707 13.293C10.317 13.683 9.683 13.683 9.293 13.293L3.707 7.707C3.317 7.317 3.317 6.683 3.707 6.293ZM6 10L3 13L6 16L9 13M10 6L13 3L16 6L13 9M12 12L13.5 13.5M14.5 17C15.881 17 17 15.881 17 14.5M15 21C18.314 21 21 18.314 21 15";
+    private const string AimIcon = "M11 12C11 12.552 11.448 13 12 13C12.552 13 13 12.552 13 12C13 11.448 12.552 11 12 11C11.448 11 11 11.448 11 12M7 12C7 14.761 9.239 17 12 17C14.761 17 17 14.761 17 12C17 9.239 14.761 7 12 7C9.239 7 7 9.239 7 12M3 12C3 16.971 7.029 21 12 21C16.971 21 21 16.971 21 12C21 7.029 16.971 3 12 3C7.029 3 3 7.029 3 12";
+    private const string EyeIcon = "M10 12C10 13.105 10.895 14 12 14C13.105 14 14 13.105 14 12C14 10.895 13.105 10 12 10C10.895 10 10 10.895 10 12M21 12C18.6 16 15.6 18 12 18C8.4 18 5.4 16 3 12C5.4 8 8.4 6 12 6C15.6 6 18.6 8 21 12";
+    private const string EyeOffIcon = "M10.585 10.587C9.804 11.368 9.804 12.635 10.586 13.415C11.367 14.196 12.633 14.196 13.414 13.415M16.681 16.673C15.278 17.551 13.655 18.011 12 18C8.4 18 5.4 16 3 12C4.272 9.88 5.712 8.322 7.32 7.326M10.18 6.18C10.779 6.059 11.389 5.998 12 6C15.6 6 18.6 8 21 12C20.334 13.11 19.621 14.067 18.862 14.87M3 3L21 21";
+    private const string WarnIcon = "M12 9L12 13M10.363 3.591L2.257 17.125C1.917 17.714 1.915 18.439 2.252 19.03C2.588 19.621 3.213 19.988 3.893 19.996L20.107 19.996C20.787 19.988 21.411 19.62 21.748 19.03C22.084 18.44 22.083 17.715 21.743 17.126L13.637 3.59C13.29 3.017 12.669 2.668 12 2.668C11.331 2.668 10.71 3.017 10.363 3.59ZM12 16L12.01 16";
 
     private static readonly Dictionary<string, Geometry> Shapes = new();
     private static Geometry Shape(string data) => Shapes.TryGetValue(data, out var g) ? g : Shapes[data] = Geometry.Parse(data);
@@ -1021,12 +1021,12 @@ internal static class WirelessPairing
         // Chips take the state colour: tinted fill, coloured rim, coloured icon and word.
         Border Chip(Control symbol, TextBlock text) => new()
         {
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Children = { symbol, text } },
-            Padding = new Thickness(9, 4), CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 6, 0),
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Opacity = 0.85, Children = { symbol, text } },
+            Padding = new Thickness(7, 2), CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 5, 0),
             BorderThickness = new Thickness(1)
         };
-        var aimChip = Chip(Sized(aimIcon, 18), aim);
-        var pathChip = Chip(Sized(pathIcon, 18), path);
+        var aimChip = Chip(Sized(aimIcon, 14), aim);
+        var pathChip = Chip(Sized(pathIcon, 14), path);
         var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0), Children = { aimChip, pathChip } };
         var problem = Text(true, brush: Red);
         problem.TextWrapping = TextWrapping.Wrap;
@@ -1166,9 +1166,9 @@ internal static class WirelessPairing
                 var aimShown = aimText == "Aligned" ? new Val("Aimed", Green) : aimText == "Unavailable" ? new("Aim", Muted) : new("Aiming", Amber);
                 var pathShown = info.Link.Path switch { "Clear" => new Val("Clear", Green), "Blocked" => new("Blocked", Red), _ => new("Path", Muted) };
                 SetText(aim, aimShown.Text); aim.Foreground = aimShown.Brush; aimIcon.Stroke = aimShown.Brush;
-                aimChip.Background = Wash(aimShown.Brush); aimChip.BorderBrush = aimShown.Brush;
+                aimChip.Background = Wash(aimShown.Brush, 0x16); aimChip.BorderBrush = Wash(aimShown.Brush, 0x55);
                 SetText(path, pathShown.Text); path.Foreground = pathShown.Brush; pathIcon.Stroke = pathShown.Brush;
-                pathChip.Background = Wash(pathShown.Brush); pathChip.BorderBrush = pathShown.Brush;
+                pathChip.Background = Wash(pathShown.Brush, 0x16); pathChip.BorderBrush = Wash(pathShown.Brush, 0x55);
                 pathIcon.Data = Shape(info.Link.Path == "Blocked" ? EyeOffIcon : EyeIcon);
 
                 var found = new List<string>();
