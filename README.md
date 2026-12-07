@@ -38,8 +38,8 @@ share it with people you know and not through Steam Workshop or mod.io.
 
 ## Requirements
 
-- Space Engineers 2 (Steam), build **4.0.0.3169** (see `built-for.txt` in the package). Other builds are unverified; a
-  different game build may break it.
+- Space Engineers 2 (Steam), built and fully tested on **4.0.0.3169** (see `built-for.txt` in the package); **4.1.1.84 is compatible** (see
+  Compatibility). Other builds are unverified; a different game build may break it.
 - Windows. Prototypes are real code running on your PC, unsigned and not checked by anyone: run them only if you trust the source, and back up the worlds you care about (try it in a copy of a save first).
 
 ## Installation
@@ -82,7 +82,12 @@ Logs: `%APPDATA%\SpaceEngineers2\LaserPowerTransmission\`.
 
 ## Compatibility
 
-Single-player Survival on game build 4.0.0.3169. Adds two blocks and a recipe/unlock set through a native content project; the
+Single-player Survival. Built and fully tested on game build 4.0.0.3169.
+
+**Game build 4.1.1.84 ("Grenades, Grids & Jetpacks", Dec 2026): compatible.** Validated by automated regression tests,
+a game API comparison, startup validation and a successful manual in-game smoke test. This is not a full live regression retest.
+
+Adds two blocks and a recipe/unlock set through a native content project; the
 prototype code patches the game with Harmony. Not tested together with other prototypes or mods.
 
 ## Known limitations
