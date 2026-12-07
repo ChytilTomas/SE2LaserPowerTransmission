@@ -1,4 +1,4 @@
-# Laser Power Transmission 1.0 (release candidate)
+# Laser Power Transmission 1.0 (release candidate 2)
 
 Space Engineers 2 plugin and mod: a directional laser transmitter (TX) and receiver (RX) that move electrical power
 between two separate static grids, 3 m to 50 km, with line of sight. Built for the game build in `built-for.txt`.
