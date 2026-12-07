@@ -571,28 +571,69 @@ internal static class WirelessPairing
             PlaceholderText = "Select receiver", MaxDropDownHeight = 300,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        var pair = new Button { Content = "Pair receiver", Margin = new Thickness(8, 0, 0, 0) };
-        var unpair = new Button { Content = "Unpair", HorizontalAlignment = HorizontalAlignment.Left };
+        // One control height for the whole area (the stock controls are 25 to 46 px). Matches the native row scale.
+        const double RowHeight = 34;
+        receivers.Height = RowHeight;
+        var pairIcon = Glyph(LinkIcon);
+        var unpairIcon = Glyph(UnlinkIcon);
+        var pairText = new TextBlock { Text = "Pair", VerticalAlignment = VerticalAlignment.Center };
+        var unpairText = new TextBlock { Text = "Unpair", VerticalAlignment = VerticalAlignment.Center };
+        var pair = new Button
+        {
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Sized(pairIcon, 16), pairText } },
+            Margin = new Thickness(8, 0, 0, 0), Height = RowHeight, MinHeight = RowHeight, Width = 104, Padding = new Thickness(6, 0),
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center
+        };
+        var unpair = new Button
+        {
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Sized(unpairIcon, 16), unpairText } },
+            Height = RowHeight, MinHeight = RowHeight, Width = 120, Padding = new Thickness(6, 0), HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center
+        };
         var picker = new DockPanel { Children = { pair, receivers } };
         DockPanel.SetDock(pair, Dock.Right);
+        var caps = new List<TextBlock>();
+        TextBlock Caption(string text)
+        {
+            var caption = new TextBlock { Text = text, FontWeight = FontWeight.SemiBold, Foreground = Muted, Margin = new Thickness(0, 6, 0, 0) };
+            caps.Add(caption);
+            return caption;
+        }
+        var linkCaption = Caption("LINK");
+        linkCaption.Margin = new Thickness(0);
 
         var output = new SliderControl
         {
             Minimum = (double)balance.MinOutputKW, Maximum = (double)balance.MaxGrossRxKW,
-            Increment = (double)balance.OutputStepKW, Value = (double)balance.MaxGrossRxKW
+            Increment = (double)balance.OutputStepKW, Value = (double)balance.MaxGrossRxKW, Height = RowHeight, MinHeight = RowHeight
         };
         var outputValue = new TextBlock();
         var protect = new Toggle();
-        var minimum = new SliderControl { Minimum = 5, Maximum = 95, Increment = 5, Value = (double)balance.DefaultMinBatteryPct };
-        var minimumValue = new TextBlock();
+        var minimum = new SliderControl
+        {
+            Minimum = 5, Maximum = 95, Increment = 5, Value = (double)balance.DefaultMinBatteryPct, FormatString = "0' %'",
+            Height = RowHeight, MinHeight = RowHeight, HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        protect.Control.Height = RowHeight;
+        protect.Control.MinHeight = RowHeight;
+        protect.Control.Width = 84;
+        protect.Control.VerticalAlignment = VerticalAlignment.Center;
+        var keepLabel = new TextBlock { Text = "Keep above", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0) };
+        labels.Add(keepLabel);
+        // Switch, label and slider share one row; the slider takes the rest.
+        var protectRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*") };
+        Grid.SetColumn(keepLabel, 1);
+        Grid.SetColumn(minimum, 2);
+        protectRow.Children.Add(protect.Control);
+        protectRow.Children.Add(keepLabel);
+        protectRow.Children.Add(minimum);
         var settings = new StackPanel
         {
-            IsVisible = false, Spacing = 6,
+            IsVisible = false, Spacing = 4,
             Children =
             {
-                Labelled("Maximum transmission output", outputValue), output,
-                Labelled("Battery protection", protect.Control),
-                Labelled("Minimum battery charge", minimumValue), minimum
+                Caption("OUTPUT"), Labelled("Max output", outputValue), output,
+                Caption("BATTERY PROTECTION"), protectRow
             }
         };
 
@@ -609,8 +650,8 @@ internal static class WirelessPairing
 
         var panel = new StackPanel
         {
-            IsVisible = false, Spacing = 8, Margin = new Thickness(0, 4, 10, 16),
-            Children = { picker, unpair, hint, error, settings }
+            IsVisible = false, Spacing = 6, Margin = new Thickness(0, 4, 10, 16),
+            Children = { linkCaption, picker, unpair, hint, error, settings }
         };
 
         scroll.Content = null;
@@ -633,7 +674,11 @@ internal static class WirelessPairing
             unwatch = WatchSelection(__instance, Refresh);
             // Match the native rows (e.g. "Show On HUD") so the area does not look pasted on.
             if (controls.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault(t => t.FontSize > 0) is { } native)
+            {
                 foreach (var label in labels) label.FontSize = native.FontSize;
+                foreach (var caption in caps) caption.FontSize = native.FontSize * 0.8;
+                pairText.FontSize = unpairText.FontSize = native.FontSize;
+            }
             Refresh();
             timer.Start();
             InjectInfoLate(__instance);
@@ -657,8 +702,9 @@ internal static class WirelessPairing
         {
             var current = Current();
             SetText(outputValue, Units.PowerKw(current.OutputKW));
-            SetText(minimumValue, $"{current.MinBatteryPct:0} %");
             minimum.IsEnabled = protect.Checked;
+            minimum.Opacity = protect.Checked ? 1 : 0.5;
+            keepLabel.Opacity = protect.Checked ? 1 : 0.5;
         }
 
         // Sliders move continuously; one request goes out 250 ms after the last change.
@@ -717,6 +763,9 @@ internal static class WirelessPairing
                     receivers.SelectedItem = state.Receivers.FirstOrDefault(item => item.Id == previous?.Id);
                 }
                 pair.IsEnabled = receivers.SelectedItem is Receiver;
+                pairIcon.Stroke = pair.IsEnabled ? Accent : Muted;
+                unpairIcon.Stroke = Accent;
+                linkCaption.IsVisible = picker.IsVisible || unpair.IsVisible;
 
                 settings.IsVisible = state.Transmitter;
                 settings.IsEnabled = state.Owned;
@@ -808,6 +857,8 @@ internal static class WirelessPairing
     private const string AimIcon = "M11 12C11 12.552 11.448 13 12 13C12.552 13 13 12.552 13 12C13 11.448 12.552 11 12 11C11.448 11 11 11.448 11 12M7 12C7 14.761 9.239 17 12 17C14.761 17 17 14.761 17 12C17 9.239 14.761 7 12 7C9.239 7 7 9.239 7 12M3 12C3 16.971 7.029 21 12 21C16.971 21 21 16.971 21 12C21 7.029 16.971 3 12 3C7.029 3 3 7.029 3 12";
     private const string EyeIcon = "M10 12C10 13.105 10.895 14 12 14C13.105 14 14 13.105 14 12C14 10.895 13.105 10 12 10C10.895 10 10 10.895 10 12M21 12C18.6 16 15.6 18 12 18C8.4 18 5.4 16 3 12C5.4 8 8.4 6 12 6C15.6 6 18.6 8 21 12";
     private const string EyeOffIcon = "M10.585 10.587C9.804 11.368 9.804 12.635 10.586 13.415C11.367 14.196 12.633 14.196 13.414 13.415M16.681 16.673C15.278 17.551 13.655 18.011 12 18C8.4 18 5.4 16 3 12C4.272 9.88 5.712 8.322 7.32 7.326M10.18 6.18C10.779 6.059 11.389 5.998 12 6C15.6 6 18.6 8 21 12C20.334 13.11 19.621 14.067 18.862 14.87M3 3L21 21";
+    private const string LinkIcon = "M11 6L11.463 5.464C13.416 3.511 16.582 3.512 18.534 5.465C20.487 7.417 20.487 10.583 18.534 12.536L18 13M13 18L12.603 18.534C10.629 20.487 7.45 20.487 5.476 18.534C4.531 17.6 4 16.327 4 14.998C4 13.67 4.531 12.397 5.476 11.463L6 11";
+    private const string UnlinkIcon = "M9 15L15 9M11 6L11.463 5.464C13.416 3.511 16.582 3.512 18.534 5.465C20.487 7.417 20.487 10.583 18.534 12.536L18 13M13 18L12.603 18.534C10.629 20.487 7.45 20.487 5.476 18.534C4.531 17.6 4 16.327 4 14.998C4 13.67 4.531 12.397 5.476 11.463L6 11M20 17L22 17M2 7L4 7M7 2L7 4";
     private const string WarnIcon = "M12 9L12 13M10.363 3.591L2.257 17.125C1.917 17.714 1.915 18.439 2.252 19.03C2.588 19.621 3.213 19.988 3.893 19.996L20.107 19.996C20.787 19.988 21.411 19.62 21.748 19.03C22.084 18.44 22.083 17.715 21.743 17.126L13.637 3.59C13.29 3.017 12.669 2.668 12 2.668C11.331 2.668 10.71 3.017 10.363 3.59ZM12 16L12.01 16";
 
     private static readonly Dictionary<string, Geometry> Shapes = new();
