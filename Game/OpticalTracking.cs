@@ -44,10 +44,12 @@ internal static class OpticalTracking
     // Both pivot heights are 5.2 m above their respective mounting faces.
     private static readonly Mount Tx = new(
         new("dc09351e-a09a-4498-86b4-7acb4b1f307f"), new("75cf95d3-bc7c-46c8-a422-34379e23ee30"),
-        new("2872dd1b-bdc9-5f96-9f7c-d78c5f54c61d"), new(0, 0, -2.70f), 1.964f, 1, 0);
+        new("2872dd1b-bdc9-5f96-9f7c-d78c5f54c61d"), new(0, 0, -2.70f), 1.964f, 1, 0,
+        new("a75f0a8c-4a83-52ea-844e-92ca3a873423"), new("1f06af6f-6367-57e5-83e9-8a5f11b9f9e8"));
     private static readonly Mount Rx = new(
         new("dc09351e-a09a-4498-86b4-7acb4b1f307e"), new("75cf95d3-bc7c-46c8-a422-34379e23ee31"),
-        new("e5c20cee-670b-5242-9dd4-f536a904fd23"), new(0, 0, -3.95f), .42f - .362f, -1, MathF.PI / 2 - .27f);
+        new("e5c20cee-670b-5242-9dd4-f536a904fd23"), new(0, 0, -3.95f), .42f - .362f, -1, MathF.PI / 2 - .27f,
+        new("e3a0d078-a706-52df-8387-e4a093e4637d"), new("acdf47ca-7f4a-5b17-845b-b203ac80fce1"));
     // Conservative bounds of the approved optical FBX, sliced along its local Y axis.
     // Each face is clipped at the slice boundaries before computing these extents.
     private static readonly BoundingBox[] TxSweep =
@@ -80,7 +82,7 @@ internal static class OpticalTracking
     ];
 
     private sealed record Mount(Guid Optics, Guid Yoke, Guid Base, Vector3 Pivot, float CentreOffset,
-        int ForwardSign, float Rest)
+        int ForwardSign, float Rest, Guid OpticsDamaged, Guid YokeDamaged)
     {
         internal Aim RestAim => new(0, Rest);
         internal Vector3 Position => Pivot + BlockOffset;
@@ -149,6 +151,7 @@ internal static class OpticalTracking
         internal readonly Mount Mount = mount;
         internal ModelEntity Model;
         internal ModelEntity Yoke;
+        internal bool Damaged;
         internal RelativeTransform? Transform;
         internal RelativeTransform? YokeTransform;
         internal ColorHSV? Color;
@@ -573,13 +576,23 @@ internal static class OpticalTracking
                 part.Light = light;
             }
             var origin = part.Block.Data.GetWorldTransform().Position;
+            // The moving parts are plugin-rendered, so they follow the block's damage state themselves.
+            var damaged = part.Renderer.DamagedRenderModel.IsValid;
+            if (damaged != part.Damaged)
+            {
+                if (part.Model.IsValid) part.Model.Dispose();
+                if (part.Yoke.IsValid) part.Yoke.Dispose();
+                part.Model = default;
+                part.Yoke = default;
+                part.Damaged = damaged;
+            }
             var pose = FindPose(part.Mount, origin, tracking);
             var gridLocal = part.Block.Data.Get<RelativeTransform>();
             var color = part.Block.Color;
             bool recolor = !Nullable.Equals(color, part.Color);
-            UpdateRenderPart(render, part.Grid.RenderRootEntity, part.Mount.Optics, gridLocal * pose.Transform,
+            UpdateRenderPart(render, part.Grid.RenderRootEntity, damaged ? part.Mount.OpticsDamaged : part.Mount.Optics, gridLocal * pose.Transform,
                 ref part.Model, ref part.Transform, color, recolor);
-            UpdateRenderPart(render, part.Grid.RenderRootEntity, part.Mount.Yoke, gridLocal * pose.Yoke,
+            UpdateRenderPart(render, part.Grid.RenderRootEntity, damaged ? part.Mount.YokeDamaged : part.Mount.Yoke, gridLocal * pose.Yoke,
                 ref part.Yoke, ref part.YokeTransform, color, recolor);
             part.Color = color;
         }

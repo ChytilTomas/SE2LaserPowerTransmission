@@ -53,11 +53,11 @@ try {
         # The SDK writes usable models but exits 301 for these prototype mesh budget warnings.
         $exitCode = $LASTEXITCODE
         $summary = @($result | ForEach-Object { [string]$_ } | Where-Object { $_ -match 'BuildingProjectComponent\[0\]' })
-        $expected = '^.*warn: BuildingProjectComponent\[0\] (Processing issues detected:|Issues when processing Assets\\(TX\\LaserPowerTX|RX\\LaserPowerRX)(_Fractured|_Damaged|_Optics|_Yoke)?\.model \([0-9a-f-]+\):|Warning: (Suggested bounding box differs too much|Model contains too many colliders|Model colliders are too complex|Model exceeded material limit|Model exceeded mesh part limit|Model does not have correct number of LODs)\b.*)$'
+        $expected = '^.*warn: BuildingProjectComponent\[0\] (Processing issues detected:|Issues when processing Assets\\(TX\\LaserPowerTX|RX\\LaserPowerRX)(_Fractured|_Damaged|_Optics_Damaged|_Yoke_Damaged|_Optics|_Yoke)?\.model \([0-9a-f-]+\):|Warning: (Suggested bounding box differs too much|Model contains too many colliders|Model colliders are too complex|Model exceeded material limit|Model exceeded mesh part limit|Model does not have correct number of LODs)\b.*)$'
         $unexpected = @($summary | Where-Object { $_ -notmatch $expected })
         $errors = @($result | Where-Object { [string]$_ -match '\b(fail|error|crit):|\bError:' })
         $missingModels = @(foreach ($role in 'TX', 'RX') {
-            foreach ($suffix in '', '_Fractured', '_Damaged', '_Optics', '_Yoke') {
+            foreach ($suffix in '', '_Fractured', '_Damaged', '_Optics', '_Yoke', '_Optics_Damaged', '_Yoke_Damaged') {
                 $file = Join-Path $stage "Content\$role\LaserPower${role}$suffix.vrm"
                 if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { $file }
             }

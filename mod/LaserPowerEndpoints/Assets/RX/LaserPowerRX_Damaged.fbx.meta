@@ -6,11 +6,11 @@
   },
   "$Type": "VRage:Keen.VRage.ContentPipeline.Metafiles.MetaData",
   "$Value": {
-    "AssetID": "cabf542e-56db-5dee-8c1a-dbfa7a450700",
+    "AssetID": "262724a8-d9a5-5bd2-8b2c-75495fbf2d25",
     "InternalItems": [
       {
         "$Type": "VRage:Keen.VRage.ContentPipeline.Project.Structure.FileInfoMetaDataItem",
-        "FileHash": "p8tVNKP5JQGYFKDP5nSegw=="
+        "FileHash": "bOrf9vShT25XKtPFCR0M8g=="
       },
       {
         "$Type": "VRage:Keen.VRage.ContentPipeline.Project.Features.AssetProcessing.AssetProcessingMetaDataItem",
