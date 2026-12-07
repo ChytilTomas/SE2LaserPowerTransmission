@@ -1,6 +1,6 @@
-# Laser Power Transmission for Space Engineers 2
+# Laser Power Transmission - a Space Engineers 2 prototype
 
-Directional wireless power for **Space Engineers 2**: a **Laser Transmitter (TX)** and a **Laser Receiver (RX)** block that
+A community **prototype** for **Space Engineers 2** (technically a plugin plus block content): directional wireless power with a **Laser Transmitter (TX)** and a **Laser Receiver (RX)** block that
 move electrical power between two separate static grids over 3 m to 50 km, as long as the two dishes can see each other.
 
 > **v1.0.0-rc2 is a release candidate.** It was developed and tested in-game in **single-player Survival** only. The
@@ -28,17 +28,25 @@ move electrical power between two separate static grids over 3 m to 50 km, as lo
 
 *Images are offline renders of the block models (parking pose), not in-game screenshots.*
 
+## About prototypes
+
+Like the prototypes on Keen's [Prototype Hub](https://2.spaceengineersgame.com/prototypes/), this is an experiment, **not an
+official game feature** and not made, endorsed or checked by Keen Software House. It is not listed in the Hub. Expect bugs,
+and expect big game updates to break it until it is rebuilt. To turn it off, start the game without the launch arguments
+(for example from Steam). Removing it does not undo changes already saved in a world. Per Keen's guidance for prototypes,
+share it with people you know and not through Steam Workshop or mod.io.
+
 ## Requirements
 
 - Space Engineers 2 (Steam), build **4.0.0.3169** (see `built-for.txt` in the package). Other builds are unverified; a
   different game build may break it.
-- Windows. Plugins are unsigned code with full access to your PC: run them only if you trust the source and back up saves.
+- Windows. Prototypes are real code running on your PC, unsigned and not checked by anyone: run them only if you trust the source, and back up the worlds you care about (try it in a copy of a save first).
 
 ## Installation
 
 1. Download `LaserPowerTransmission-v1.0.0-rc2.zip` from the [Releases](../../releases) page and check it against
    `LaserPowerTransmission-v1.0.0-rc2.zip.sha256`.
-2. Unzip anywhere and double-click `launch.cmd`. It finds the game through Steam and starts it with the plugin and the mod.
+2. Unzip anywhere and double-click `launch.cmd`. It finds the game through Steam and starts it with the prototype and its block content.
    If Steam is not found, run `.\find-game.ps1 -SteamDir "<folder containing steam.exe>"` once in PowerShell.
 3. Manual launch (e.g. a Steam launch option):
    `"-plugins:<dir>\SE2LaserPowerTransmission.dll" "-projectPaths:<game>\GameData\Vanilla\Vanilla.vrgproj;<dir>\Mod\LaserPowerEndpoints.vrgproj"`
@@ -56,7 +64,7 @@ Logs: `%APPDATA%\SpaceEngineers2\LaserPowerTransmission\`.
 
 ## Configuration
 
-`directional-power.json` next to the plugin DLL (all values have defaults; `balance` keys):
+`directional-power.json` next to the prototype DLL (all values have defaults; `balance` keys):
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -74,15 +82,15 @@ Logs: `%APPDATA%\SpaceEngineers2\LaserPowerTransmission\`.
 
 ## Compatibility
 
-Single-player Survival on game build 4.0.0.3169. Adds two blocks and a recipe/unlock set through a native mod project; the
-plugin patches the game with Harmony. Not tested with other plugins or mods.
+Single-player Survival on game build 4.0.0.3169. Adds two blocks and a recipe/unlock set through a native content project; the
+prototype code patches the game with Harmony. Not tested together with other prototypes or mods.
 
 ## Known limitations
 
 - **Tested:** single-player Survival, two static grids, save/reload, copy/paste and blueprints, grid split, destruction, docking.
 - **Not tested:** the packaged ZIP itself, multiplayer, dedicated servers, relays (chains of links), large worlds.
 - Endpoints are found by scanning the world's conveyor entities every tick, so cost grows with world size.
-- Pairing data is stored in the block name in the save (visible as text if the plugin is later removed).
+- Pairing data is stored in the block name in the save (visible as text if the prototype is later removed).
 - Both endpoints must be on separate static grids; one link per TX and RX.
 - The content exporter reports mesh-budget warnings (LOD/material counts) for the fractured and damaged models.
 
@@ -100,9 +108,9 @@ Requires the retail game, the Space Engineers 2 Mod SDK (for the mod export), .N
 `Game2Dir.local.props` is created on first build.
 
 ```powershell
-./build-prototype.ps1        # plugin, bin\Build\DirectionalPowerPrototype
+./build-prototype.ps1        # prototype code, bin\Build\DirectionalPowerPrototype
 ./deploy-prototype.ps1       # export the mod with the SDK and deploy to bin\DirectionalPowerPrototype
-./launch-prototype.ps1       # start the game with plugin and mod
+./launch-prototype.ps1       # start the game with the prototype and its content
 ./package-rc.ps1             # release package under dist\ (fault injection compiled out)
 dotnet run --project checks/FundedLink -p:Game2Dir="<Game2 dir>" -- "<Game2 dir>"   # offline regression tests
 ```
