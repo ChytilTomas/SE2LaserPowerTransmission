@@ -813,12 +813,51 @@ internal static class WirelessPairing
     private static readonly Dictionary<string, Geometry> Shapes = new();
     private static Geometry Shape(string data) => Shapes.TryGetValue(data, out var g) ? g : Shapes[data] = Geometry.Parse(data);
 
-    // Path on the fixed 24x24 grid; Sized() scales grid and stroke together, as the icon font does.
-    private static Avalonia.Controls.Shapes.Path Glyph(string data, IBrush? stroke = null) => new()
+    // One Path per sub-path on a fixed 24x24 canvas. The game's renderer joins the figures of a multi-figure Path
+    // with straight strokes (broadcast arcs turned into a spiral), so every figure is drawn on its own.
+    private sealed class Icon : Canvas
     {
-        Data = Shape(data), Stroke = stroke, StrokeThickness = 2.3, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
-        Width = 24, Height = 24, Stretch = Stretch.None
-    };
+        private IBrush? _stroke;
+        private string? _data;
+
+        public Icon(string data, IBrush? stroke = null)
+        {
+            Width = 24; Height = 24;
+            _stroke = stroke;
+            Set(data);
+        }
+
+        public IBrush? Stroke
+        {
+            get => _stroke;
+            set
+            {
+                _stroke = value;
+                foreach (var child in Children)
+                    ((Avalonia.Controls.Shapes.Path)child).Stroke = value;
+            }
+        }
+
+        public void Set(string data)
+        {
+            if (data == _data)
+                return;
+            _data = data;
+            Children.Clear();
+            foreach (var part in System.Text.RegularExpressions.Regex.Split(data, "(?=M)"))
+            {
+                if (part.Length == 0)
+                    continue;
+                Children.Add(new Avalonia.Controls.Shapes.Path
+                {
+                    Data = Shape(part), Stroke = _stroke, StrokeThickness = 2.3, StrokeLineCap = PenLineCap.Round,
+                    StrokeJoin = PenLineJoin.Round, Stretch = Stretch.None
+                });
+            }
+        }
+    }
+
+    private static Icon Glyph(string data, IBrush? stroke = null) => new(data, stroke);
 
     private static Viewbox Sized(Control glyph, double size) =>
         new() { Width = size, Height = size, Child = glyph, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
@@ -1109,8 +1148,8 @@ internal static class WirelessPairing
                 if (transmitterShown != info.Transmitter || shownState is null)
                 {
                     transmitterShown = info.Transmitter;
-                    icon.Data = Shape(info.Transmitter ? TxIcon : RxIcon);
-                    partnerIcon.Data = Shape(info.Transmitter ? RxIcon : TxIcon);
+                    icon.Set(info.Transmitter ? TxIcon : RxIcon);
+                    partnerIcon.Set(info.Transmitter ? RxIcon : TxIcon);
                 }
                 var head = HeaderState(info);
                 SetText(name, info.Name);
@@ -1169,7 +1208,7 @@ internal static class WirelessPairing
                 aimChip.Background = Wash(aimShown.Brush, 0x16); aimChip.BorderBrush = Wash(aimShown.Brush, 0x55);
                 SetText(path, pathShown.Text); path.Foreground = pathShown.Brush; pathIcon.Stroke = pathShown.Brush;
                 pathChip.Background = Wash(pathShown.Brush, 0x16); pathChip.BorderBrush = Wash(pathShown.Brush, 0x55);
-                pathIcon.Data = Shape(info.Link.Path == "Blocked" ? EyeOffIcon : EyeIcon);
+                pathIcon.Set(info.Link.Path == "Blocked" ? EyeOffIcon : EyeIcon);
 
                 var found = new List<string>();
                 string role = info.Transmitter ? "TX" : "RX", other = info.Transmitter ? "RX" : "TX";
