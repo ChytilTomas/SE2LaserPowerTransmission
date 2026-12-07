@@ -816,7 +816,7 @@ internal static class WirelessPairing
     // Path on the fixed 24x24 grid; Sized() scales grid and stroke together, as the icon font does.
     private static Avalonia.Controls.Shapes.Path Glyph(string data, IBrush? stroke = null) => new()
     {
-        Data = Shape(data), Stroke = stroke, StrokeThickness = 2, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
+        Data = Shape(data), Stroke = stroke, StrokeThickness = 2.3, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
         Width = 24, Height = 24, Stretch = Stretch.None
     };
 
@@ -829,10 +829,10 @@ internal static class WirelessPairing
         Child = text, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left
     };
 
-    private static readonly Dictionary<IBrush, IBrush> Washes = new();
-    private static IBrush Wash(IBrush brush) =>
+    private static readonly Dictionary<(IBrush, byte), IBrush> Washes = new();
+    private static IBrush Wash(IBrush brush, byte alpha = 0x40) =>
         brush is SolidColorBrush solid
-            ? Washes.TryGetValue(brush, out var w) ? w : Washes[brush] = new SolidColorBrush(Color.FromArgb(0x40, solid.Color.R, solid.Color.G, solid.Color.B))
+            ? Washes.TryGetValue((brush, alpha), out var w) ? w : Washes[(brush, alpha)] = new SolidColorBrush(Color.FromArgb(alpha, solid.Color.R, solid.Color.G, solid.Color.B))
             : brush;
 
     private static readonly HashSet<string> RedStates = new()
@@ -911,7 +911,7 @@ internal static class WirelessPairing
         // ---- header card
         var iconBox = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center };
         var icon = Glyph(TxIcon);
-        iconBox.Child = Sized(icon, 30);
+        iconBox.Child = Sized(icon, 36);
         var name = Text(bold: true);
         big.Add(name);
         var grid = Text(true, brush: Muted);
@@ -932,13 +932,13 @@ internal static class WirelessPairing
         Grid.SetColumn(partnerText, 1);
         Grid.SetColumn(distance, 2);
         distance.VerticalAlignment = VerticalAlignment.Center;
-        partnerLine.Children.Add(Sized(partnerIcon, 24));
+        partnerLine.Children.Add(Sized(partnerIcon, 28));
         partnerLine.Children.Add(partnerText);
         partnerLine.Children.Add(distance);
         var partnerCard = new Border
         {
             Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(9, 7), CornerRadius = new CornerRadius(8),
-            Background = new SolidColorBrush(Color.Parse("#26FFFFFF")), Child = partnerLine
+            Background = new SolidColorBrush(Color.Parse("#70000000")), Child = partnerLine
         };
 
         // ---- sections of labelled figures
@@ -1025,8 +1025,8 @@ internal static class WirelessPairing
             Padding = new Thickness(9, 4), CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 6, 0),
             BorderThickness = new Thickness(1)
         };
-        var aimChip = Chip(Sized(aimIcon, 16), aim);
-        var pathChip = Chip(Sized(pathIcon, 16), path);
+        var aimChip = Chip(Sized(aimIcon, 18), aim);
+        var pathChip = Chip(Sized(pathIcon, 18), path);
         var chips = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0), Children = { aimChip, pathChip } };
         var problem = Text(true, brush: Red);
         problem.TextWrapping = TextWrapping.Wrap;
@@ -1034,10 +1034,11 @@ internal static class WirelessPairing
         {
             Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(9, 7), CornerRadius = new CornerRadius(8),
             Background = new SolidColorBrush(Color.Parse("#3A1B1B")), IsVisible = false,
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Sized(Glyph(WarnIcon, Red), 20), problem } }
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Sized(Glyph(WarnIcon, Red), 22), problem } }
         };
 
-        var panel = new StackPanel { IsVisible = false, Margin = new Thickness(0, 0, 0, 16) };
+        // Right margin keeps the overlay scrollbar off the text.
+        var panel = new StackPanel { IsVisible = false, Margin = new Thickness(0, 0, 18, 16) };
         panel.Children.Add(header);
         panel.Children.Add(partnerCard);
         panel.Children.Add(powerBox);
@@ -1120,7 +1121,7 @@ internal static class WirelessPairing
                     shownState = head.Brush;
                     state.Foreground = head.Brush;
                     icon.Stroke = head.Brush;
-                    iconBox.Background = Wash(head.Brush!);
+                    iconBox.Background = Wash(head.Brush!, 0x28);
                 }
                 var partnerBrush = PartnerBrush(info);
                 SetText(partnerName, info.Paired ? info.Partner : "Not paired");

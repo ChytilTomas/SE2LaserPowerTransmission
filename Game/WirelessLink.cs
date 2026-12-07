@@ -42,6 +42,7 @@ internal sealed class WirelessLink(Guid id)
     // Startup runs from validated alignment and LOS to activation, timed to the power-up audio peak.
     private const double StartupSeconds = LaserBeam.StartupSeconds;
     private long _startingAt;
+    private long _confirmFrom;   // restored link: beam and audio wait until the power has held past the shutdown hold
 #if DIRECTIONAL_POWER
     // A pair that was not made by the player in this session comes from the save: it resumes silently and without start holds.
     // Disconnect() clears _resume on every wait, so this separate flag lasts until the first activation.
@@ -345,7 +346,10 @@ internal sealed class WirelessLink(Guid id)
             _startingAt = 0;
             _resume = false;
             if (_restored)
+            {
                 LaserBeam.MarkRestored(id);
+                _confirmFrom = System.Diagnostics.Stopwatch.GetTimestamp();
+            }
             _restored = false;
 #if DIRECTIONAL_POWER
             if (FundedLink.Activate(server, id, tx, rx, txSystem, rxSystem) is { } failure)
@@ -369,6 +373,13 @@ internal sealed class WirelessLink(Guid id)
         }
         // These effects indicate connectivity. The shared distributor does not expose per-edge watts.
         _status = "Connected";
+        if (_confirmFrom != 0)
+        {
+            // Resumed from a save: show the beam only once the link has really kept its power (no blip of loop sound).
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(_confirmFrom).TotalSeconds < 1.6)
+                return;
+            _confirmFrom = 0;
+        }
         LaserBeam.Publish(id, server.Scene, start, end, 1m, 1m);
     }
 
@@ -592,6 +603,7 @@ internal sealed class WirelessLink(Guid id)
     {
         if (reason != "simulation paused")
             _resume = false;
+        _confirmFrom = 0;
         if (_startingAt != 0)
         {
             _startingAt = 0;
