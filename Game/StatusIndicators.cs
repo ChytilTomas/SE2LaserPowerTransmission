@@ -39,6 +39,15 @@ internal static class StatusIndicators
         if (old != state) Log.Write($"Status light {endpoint:N}: {old} -> {state} ({why}).");
     }
 
+    /// <summary>Drop lights of endpoints that no longer exist (a stale entry could match a new block at the same position).</summary>
+    internal static void Retain(IReadOnlyCollection<Guid> live)
+    {
+        if (States.Count == live.Count) return;
+        var set = live as ICollection<Guid> ?? live.ToHashSet();
+        foreach (var key in States.Keys)
+            if (!set.Contains(key)) States.TryRemove(key, out _);
+    }
+
     internal static LightState Get(Vector3D position)
     {
         foreach (var entry in States.Values)

@@ -2,7 +2,8 @@
 # Use -ContentOnly after content edits to skip plugin-file deployment; this script never builds the plugin.
 # Default: the directional funded link (primary prototype), deployed to bin\DirectionalPowerPrototype only.
 # -ConveyorLink deploys the old conveyor-link prototype to bin\WirelessOnePlate. -DirectionalPower is accepted and is the default.
-param([switch]$ContentOnly, [switch]$ReceiverOnly, [switch]$SeparateLaunch, [switch]$DirectionalPower, [switch]$ConveyorLink)
+param([switch]$ContentOnly, [switch]$ReceiverOnly, [switch]$SeparateLaunch, [switch]$DirectionalPower, [switch]$ConveyorLink,
+      [string]$DeployDir, [string]$BuildDir)   # DeployDir/BuildDir: package-rc.ps1 only; the defaults are unchanged
 $ErrorActionPreference = 'Stop'
 $DirectionalPower = -not $ConveyorLink
 $ProgressPreference = 'SilentlyContinue'
@@ -19,7 +20,7 @@ $sdk = Join-Path (Split-Path $gameRoot -Parent) 'Space Engineers 2 - Mod SDK'
 $builder = Join-Path $sdk 'Editor\VRage.ContentPipeline.Builder.exe'
 $sourceProject = Join-Path $repo 'mod\LaserPowerEndpoints\LaserPowerEndpoints.vrgproj'
 $flavor = if ($DirectionalPower) { 'DirectionalPowerPrototype' } else { 'WirelessOnePlate' }
-$deploy = Join-Path $repo "bin\$flavor"
+$deploy = if ($DeployDir) { $DeployDir } else { Join-Path $repo "bin\$flavor" }
 if ($SeparateLaunch) {
     if ($ContentOnly) { throw 'A separate launch requires a complete deployment.' }
     if ($DirectionalPower) { throw 'A separate launch is not supported for the directional power prototype.' }
@@ -30,7 +31,7 @@ if (-not $SeparateLaunch -and (Get-Process SpaceEngineers2 -ErrorAction Silently
 if (-not (Test-Path -LiteralPath $builder)) { throw "SDK exporter not found: $builder" }
 if (-not (Test-Path -LiteralPath $sourceProject)) { throw "Mod project not found: $sourceProject" }
 if (-not $ContentOnly) {
-    $build = Join-Path $repo "bin\Build\$flavor"
+    $build = if ($BuildDir) { $BuildDir } else { Join-Path $repo "bin\Build\$flavor" }
     $plugin = Join-Path $build "$name.dll"
     if (-not (Test-Path -LiteralPath $plugin)) { throw 'Run build-prototype.ps1 before deployment.' }
     New-Item -ItemType Directory -Force $deploy | Out-Null

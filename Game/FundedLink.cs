@@ -106,7 +106,9 @@ internal static class FundedLink
         {
             using var config = JsonDocument.Parse(File.ReadAllText(path));
             var power = config.RootElement;
+            #if !LPT_RELEASE
             _allowFaultInjection = power.TryGetProperty("allowFaultInjection", out var faults) && faults.GetBoolean();
+#endif
             if (power.TryGetProperty("balance", out var b))
                 Balance = ParseBalance(b);
         }
@@ -665,6 +667,9 @@ internal static class FundedLink
 
     private static string? FaultInjection(Session server, Link link)
     {
+#if LPT_RELEASE
+        return null;   // release build: no name-triggered fault injection; the watchdog stays
+#else
         if (!_allowFaultInjection || !link.Want || link.TxBlock?.TryGet<FunctionalBlockComponent>() is not { } tx)
             return null;
         string name = tx.DisplayName.RawText ?? "";
@@ -684,6 +689,7 @@ internal static class FundedLink
         link.Injected = true;
         Log.Write($"FAULT INJECTION ({kind}) on funded link {Short(link.Id)} at tick {_seq}. {link.Ledger.Summary()}");
         return kind;
+#endif
     }
 
     /// <summary>Same-network and cycle guard over all wanted links, evaluated every settlement.</summary>

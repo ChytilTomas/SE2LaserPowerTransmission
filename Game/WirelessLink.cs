@@ -161,6 +161,7 @@ internal sealed class WirelessLink(Guid id)
             link.Update(server, tx, rx, paused);
             Statuses[key] = new WirelessPairing.Status(link._status, link._distance, link._alignment, link._obstruction);
         }
+        StatusIndicators.Retain(Endpoints.Keys);
         foreach (var endpoint in Endpoints.Values)
             StatusIndicators.Set(WirelessPairing.Id(endpoint), endpoint.Data.GetWorldTransform().Position, IndicatorState(endpoint),
                 $"functional {endpoint.Functional}, enabled {endpoint.Enabled}, supplied {endpoint.Supplied}");
