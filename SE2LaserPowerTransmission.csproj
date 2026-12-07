@@ -4,6 +4,10 @@
     <!-- The game runs on .NET 9. A newer SDK (10.x) builds this fine. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);checks/**</DefaultItemExcludes>
     <TargetFramework>net9.0</TargetFramework>
+    <!-- A plain build is the directional prototype (what the plugin site builds); -p:WirelessLinkPrototype=true selects the legacy
+         conveyor link. Release builds compile out name-triggered fault injection (the production watchdog stays). -->
+    <DirectionalPowerPrototype Condition="'$(DirectionalPowerPrototype)' == '' and '$(WirelessLinkPrototype)' != 'true'">true</DirectionalPowerPrototype>
+    <ReleaseCandidate Condition="'$(ReleaseCandidate)' == '' and '$(Configuration)' == 'Release'">true</ReleaseCandidate>
     <DefineConstants Condition="'$(NativeConsumerDiagnostic)' == 'true'">$(DefineConstants);NATIVE_CONSUMER_TRACE</DefineConstants>
     <!-- Release candidate: compiles out name-triggered fault injection (production watchdog stays). -->
     <DefineConstants Condition="'$(ReleaseCandidate)' == 'true'">$(DefineConstants);LPT_RELEASE</DefineConstants>
