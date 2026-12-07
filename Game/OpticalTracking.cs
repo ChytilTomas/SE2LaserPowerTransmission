@@ -174,6 +174,10 @@ internal static class OpticalTracking
             typeof(OpticalTracking), nameof(AfterCurrentCollider), args: [typeof(Entity)]);
         feature.Postfix(typeof(BlockPhysicsUtils), nameof(BlockPhysicsUtils.IsHitBlockSolid),
             typeof(OpticalTracking), nameof(AfterSolidHit));
+        // Projectile damage walks the grid by cell; the dish and yoke lie outside the block's cells, so the hit is
+        // only attributed to the block when its provider reports the sub-collider as a subpart (as the piston does).
+        feature.Postfix(typeof(BreakableBlockComponent), nameof(BreakableBlockComponent.IsSubpart),
+            typeof(OpticalTracking), nameof(AfterIsSubpart), args: [typeof(SubColliderKey)]);
         // Placement and projection previews show only the base model plus the client prefab's subparts; ours are
         // rendered at runtime, so add them to the preview at the parking pose. Built blocks are unaffected.
         feature.NeedField(typeof(PreviewHostComponent), "_definition");
@@ -288,6 +292,13 @@ internal static class OpticalTracking
             return;
         if (grid.TryGetBlockSubColliderKey(hit.SubCollider) is { } localKey)
             __result = collider.IsMovingPart(localKey);
+    }
+
+    private static void AfterIsSubpart(BreakableBlockComponent __instance, SubColliderKey key, ref bool __result)
+    {
+        if (!__result && __instance.Entity.TryGet<CubeBlockComponent>() is { } endpoint &&
+            Colliders.TryGetValue(endpoint, out var collider))
+            __result = collider.IsMovingPart(key);
     }
 
     private static void AfterBlockDestroy(CubeBlockComponent __instance)
