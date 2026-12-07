@@ -105,7 +105,10 @@ prototype code patches the game with Harmony. Not tested together with other pro
 ## Building from source
 
 Requires the retail game, the Space Engineers 2 Mod SDK (for the mod export), .NET SDK 9+ and Node.js (model scripts only).
-`Game2Dir.local.props` is created on first build.
+`Game2Dir.local.props` is created on first build. A plain `dotnet build -c Release` builds this prototype's plugin DLL
+(the directional link, with name-triggered fault injection compiled out); Debug keeps the fault-injection test hooks.
+`-p:WirelessLinkPrototype=true` selects the legacy conveyor-link variant. The block content is exported separately with the SDK
+(`deploy-prototype.ps1`), because a DLL build alone does not include the blocks.
 
 ```powershell
 ./build-prototype.ps1        # prototype code, bin\Build\DirectionalPowerPrototype
