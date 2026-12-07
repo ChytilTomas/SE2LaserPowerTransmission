@@ -19,6 +19,15 @@ move electrical power between two separate static grids over 3 m to 50 km, as lo
 - Terminal configuration: maximum output (100 kW steps, up to 50 MW) and optional battery protection with a minimum charge.
 - Info panel with link state, partner, distance, power and per-session totals.
 
+## Blocks
+
+| Laser Transmitter (TX) | Laser Receiver (RX) |
+|:---:|:---:|
+| <img src="docs/images/tx-block.png" width="300" alt="Laser Transmitter block"> | <img src="docs/images/rx-block.png" width="300" alt="Laser Receiver block"> |
+| Draws power from its grid and fires the beam. | Collects the beam and feeds power into its grid. |
+
+*Images are offline renders of the block models (parking pose), not in-game screenshots.*
+
 ## Requirements
 
 - Space Engineers 2 (Steam), build **4.0.0.3169** (see `built-for.txt` in the package). Other builds are unverified; a
