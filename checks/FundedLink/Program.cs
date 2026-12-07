@@ -41,6 +41,7 @@ internal static class PureChecks
         Topology();
         Console.WriteLine($"PASS | pure ledger, controller and topology | {Check.Count} assertions");
         BalancePure.Run();
+        PairMarkerChecks.Run();
     }
 
     private static void Arithmetic()

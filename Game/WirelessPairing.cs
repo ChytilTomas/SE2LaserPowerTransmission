@@ -34,7 +34,6 @@ namespace SE2LaserPowerTransmission.Game;
 
 internal static class WirelessPairing
 {
-    private const string SaveMarker = "\n[LaserPowerPair:";
     private static readonly ConditionalWeakTable<FunctionalBlockComponent, PairId> Ids = new();
     private static readonly ConcurrentQueue<Request> Requests = new();
     private static readonly ConditionalWeakTable<Session, ReservationChanges> Reservations = new();
@@ -179,26 +178,17 @@ internal static class WirelessPairing
     private static void AfterInit(FunctionalBlockComponent __instance, FunctionalBlockObjectBuilder ob,
         ref LocalizableText ____displayName)
     {
-        string? text = ob.DisplayName.RawText;
-        int marker = text?.LastIndexOf(SaveMarker, StringComparison.Ordinal) ?? -1;
-        if (marker < 0 || text![^1] != ']')
+        if (!Electrical.PairMarker.TryParse(ob.DisplayName.RawText, out var name, out var id, out var peer, out bool transmitter, out var tail))
             return;
-        var ids = text.AsSpan(marker + SaveMarker.Length, text.Length - marker - SaveMarker.Length - 1);
-        if (ids.Length < 67 || ids.Length > 67 && ids[67] != ':')
-            return;
-        if (!Guid.TryParseExact(ids[..32], "N", out var id) || ids[32] != ':' ||
-            !Guid.TryParseExact(ids.Slice(33, 32), "N", out var peer) || id == Guid.Empty || peer == id ||
-            ids[65] != ':' || ids[66] is not ('T' or 'R'))
-            return;
-        ____displayName = new LocalizableText(text[..marker]);
-        Ids.AddOrUpdate(__instance, new(id, peer, ids[66] == 'T'));
+        ____displayName = new LocalizableText(name);
+        Ids.AddOrUpdate(__instance, new(id, peer, transmitter));
 #if DIRECTIONAL_POWER
-        if (ids.Length > 67)
-            RestoreExtras(__instance, ids[68..].ToString());
+        if (tail.Length > 0)
+            RestoreExtras(__instance, tail);
 #else
-        if (ids.Length > 67)
+        if (tail.Length > 0)
         {
-            var angles = ids[68..];
+            var angles = tail.AsSpan();
             int separator = angles.IndexOf(':');
             if (separator > 0 &&
                 float.TryParse(angles[..separator], NumberStyles.Float, CultureInfo.InvariantCulture, out float yaw) &&
@@ -265,9 +255,11 @@ internal static class WirelessPairing
         if (!Ids.TryGetValue(__instance, out var pair) || pair.Peer == Guid.Empty && aim is null)
             return;
 #endif
-        // Put metadata only in the world snapshot. Clipboard, prefab and replication serializers keep the ordinary name.
-        if (!new StackTrace().GetFrames().Any(frame => frame.GetMethod() is { Name: "Serialize" } method &&
-                method.DeclaringType == typeof(WorldSessionComponent)))
+        // Metadata only in the world snapshot and in grid splitting (which clones the block: it must keep identity,
+        // pairing and settings). Clipboard, blueprint and replication serializers keep the ordinary name, so copies get a new identity.
+        if (!new StackTrace().GetFrames().Any(frame => frame.GetMethod() is { } method &&
+                (method.Name == "Serialize" && method.DeclaringType == typeof(WorldSessionComponent) ||
+                 method.DeclaringType?.Name == "CubeGridSplitterComponent")))
             return;
         // The surviving block can be serialized before the next simulation tick.
         if (pair.Peer != Guid.Empty && IsReleased(EntityMarshal.GetSessionUnsafe(__instance.Entity), pair))
@@ -287,7 +279,7 @@ internal static class WirelessPairing
         angles += extras;
 #endif
         objectBuilder.DisplayName = new LocalizableText(
-            $"{objectBuilder.DisplayName.RawText}{SaveMarker}{pair.Id:N}:{pair.Peer:N}:{(pair.Transmitter ? "T" : "R")}{angles}]");
+            Electrical.PairMarker.Append(objectBuilder.DisplayName.RawText, pair.Id, pair.Peer, pair.Transmitter, angles));
     }
 
     internal static void ReadRequests(Session server, Dictionary<Guid, PowerableBlockComponent> endpoints,
