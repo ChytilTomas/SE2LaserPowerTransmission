@@ -3,7 +3,7 @@
 A community **prototype** for **Space Engineers 2** (technically a plugin plus block content): directional wireless power with a **Laser Transmitter (TX)** and a **Laser Receiver (RX)** block that
 move electrical power between two separate static grids over 3 m to 50 km, as long as the two dishes can see each other.
 
-> **v1.0.0-rc2 is a release candidate.** It was developed and tested in-game in **single-player Survival** only. The
+> **v1.0.0-rc1 is a release candidate.** It was developed and tested in-game in **single-player Survival** only. The
 > packaged release ZIP itself was **not** launched in game; it is built from the same sources as the tested build.
 > Multiplayer, dedicated servers and large worlds are untested. See [Known limitations](#known-limitations).
 
@@ -44,8 +44,8 @@ share it with people you know and not through Steam Workshop or mod.io.
 
 ## Installation
 
-1. Download `LaserPowerTransmission-v1.0.0-rc2.zip` from the [Releases](../../releases) page and check it against
-   `LaserPowerTransmission-v1.0.0-rc2.zip.sha256`.
+1. Download `LaserPowerTransmission-v1.0.0-rc1.zip` from the [Releases](../../releases) page and check it against
+   `LaserPowerTransmission-v1.0.0-rc1.zip.sha256`.
 2. Unzip anywhere and double-click `launch.cmd`. It finds the game through Steam and starts it with the prototype and its block content.
    If Steam is not found, run `.\find-game.ps1 -SteamDir "<folder containing steam.exe>"` once in PowerShell.
 3. Manual launch (e.g. a Steam launch option):
