@@ -7,24 +7,44 @@
   "$Value": {
     "MaterialAssignments": [
       {
-        "MaterialName": "PaintedMetalDarker",
-        "MaterialReference": "cb933a73-bce4-4224-a7d8-c5083935dac8"
+        "MaterialName": "BrushedMetal",
+        "MaterialReference": "0c3be477-8bff-4e2c-8a0e-d7d842905ae9"
       },
       {
         "MaterialName": "PaintedMetalColorable",
         "MaterialReference": "be89c5c3-25ce-42e9-93f9-72ba32c3d8a7"
       },
       {
-        "MaterialName": "PaintedMetalGrey",
-        "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
+        "MaterialName": "PaintedMetalDarker",
+        "MaterialReference": "cb933a73-bce4-4224-a7d8-c5083935dac8"
+      },
+      {
+        "MaterialName": "EmissiveOff",
+        "MaterialReference": "d2648963-ef2b-442d-af7b-ee3d79dad677"
       },
       {
         "MaterialName": "Chrome",
         "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
       },
       {
+        "MaterialName": "PaintedMetalGrey",
+        "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
+      },
+      {
+        "MaterialName": "WarningStripes",
+        "MaterialReference": "d59772ba-11c5-42bf-bca7-e9b2393b8f27"
+      },
+      {
+        "MaterialName": "GratingMetallic",
+        "MaterialReference": "2cc33fe2-00c5-4a64-a648-d1ea7aa8e3ee"
+      },
+      {
         "MaterialName": "Rubber",
         "MaterialReference": "ea603341-6e46-42f7-afae-ce60b8848ec5"
+      },
+      {
+        "MaterialName": "PaintedMetalYellow",
+        "MaterialReference": "d74fe97a-dbf1-4b0f-8e1b-90f6fa3b1b27"
       }
     ],
     "MaterialStateOverrides": [],
@@ -32,11 +52,103 @@
       {
         "AssetReference": "{G}78af07e4-18e9-5111-8e17-2667978a3745",
         "UsedMaterials": [
+          "BrushedMetal",
+          "PaintedMetalColorable",
           "PaintedMetalDarker",
+          "EmissiveOff",
+          "Chrome",
+          "PaintedMetalGrey",
+          "WarningStripes",
+          "GratingMetallic",
+          "Rubber",
+          "PaintedMetalYellow"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}29812546-0f1f-578e-8896-5e9c70465e03",
+        "UsedMaterials": [
+          "BrushedMetal",
+          "PaintedMetalColorable",
+          "PaintedMetalDarker",
+          "EmissiveOff",
+          "Chrome",
+          "PaintedMetalGrey",
+          "WarningStripes",
+          "GratingMetallic",
+          "Rubber"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}81923ce8-29f3-5aab-810f-79349567cbfe",
+        "UsedMaterials": [
+          "Chrome",
           "PaintedMetalColorable",
           "PaintedMetalGrey",
-          "Chrome",
-          "Rubber"
+          "PaintedMetalDarker"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}206a6015-1710-52f4-89a4-4d399364f771",
+        "UsedMaterials": [
+          "PaintedMetalColorable"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}9edb793d-ae1f-5144-8bbe-2554dd12803c",
+        "UsedMaterials": [
+          "PaintedMetalColorable"
         ],
         "Transformations": {
           "Translation": {

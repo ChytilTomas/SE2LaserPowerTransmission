@@ -1,6 +1,6 @@
 # Release candidate: Release build of the directional plugin (fault injection compiled out) + SDK-exported mod,
 # staged in dist\LaserPowerTransmission-v<Version>\ and zipped. Never touches bin\ deployments or any world; does not launch SE2.
-param([string]$Version = '1.0.0-rc1')
+param([string]$Version = '1.0.0')
 $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
 $name = 'SE2LaserPowerTransmission'

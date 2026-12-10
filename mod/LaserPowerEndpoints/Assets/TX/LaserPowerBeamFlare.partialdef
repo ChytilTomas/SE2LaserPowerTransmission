@@ -1,0 +1,126 @@
+{
+  "$Bundles": {
+    "Game2": "4.1.1.90",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.1.1.90"
+  },
+  "$Type": "VRage:Keen.VRage.ContentPipeline.Definitions.PartialDefinitionDiff",
+  "$Value": {
+    "BaseDefinition": "56d51893-4726-45cc-b8b9-a78fcec8146b",
+    "PartialDefinitionKind": "Copy",
+    "Manipulator": {
+      "Guid": "333d5bda-9b29-4f3a-91c4-c36127754d95",
+      "SubGlares": {
+        "$DeltaEncoded": true,
+        "Keys": [
+          "326403e3-44f3-4458-84a4-1d9a5a87f310",
+          "9089a0a7-8001-40ad-a760-588d334932b6",
+          "1f2d7448-592a-46ed-a382-5f7f63ceb1fb"
+        ],
+        "Changed": [
+          {
+            "Kind": "Update",
+            "Index": 0,
+            "Value": {
+              "Color": {
+                "PackedValue": 4294965992
+              },
+              "Size": {
+                "X": 0.032,
+                "Y": 0.032
+              },
+              "ScreenIntensityMultiplierCenter": 4,
+              "ScreenIntensityMultiplierEdge": 4,
+              "OcclusionToIntensityCurve": {
+                "_data": {
+                  "$DeltaEncoded": true,
+                  "Keys": [
+                    "11aa3726-1cff-47c7-934c-7f8e3087217f",
+                    "1c897b77-26d5-4a1c-a9a1-8ba2a0385ba7"
+                  ],
+                  "Changed": [
+                    {
+                      "Kind": "Update",
+                      "Index": 0,
+                      "Value": {
+                        "Occlusion": 0.5,
+                        "Intensity": 1
+                      }
+                    },
+                    {
+                      "Kind": "Update",
+                      "Index": 1,
+                      "Value": {
+                        "Occlusion": 0.85,
+                        "Intensity": 0
+                      }
+                    }
+                  ],
+                  "Removed": []
+                }
+              }
+            }
+          },
+          {
+            "Kind": "Update",
+            "Index": 1,
+            "Value": {
+              "Color": {
+                "PackedValue": 4294952990
+              },
+              "Size": {
+                "X": 0.13,
+                "Y": 0.13
+              },
+              "ScreenIntensityMultiplierCenter": 0.6,
+              "ScreenIntensityMultiplierEdge": 0.6,
+              "OcclusionToIntensityCurve": {
+                "_data": {
+                  "$DeltaEncoded": true,
+                  "Keys": [
+                    "24921a31-a56a-40cd-81af-f0ec591f3ab4",
+                    "5b1b30e1-7229-4490-8876-066b71995f16"
+                  ],
+                  "Changed": [
+                    {
+                      "Kind": "Update",
+                      "Index": 0,
+                      "Value": {
+                        "Occlusion": 0.5,
+                        "Intensity": 1
+                      }
+                    },
+                    {
+                      "Kind": "Update",
+                      "Index": 1,
+                      "Value": {
+                        "Occlusion": 0.85,
+                        "Intensity": 0
+                      }
+                    }
+                  ],
+                  "Removed": []
+                }
+              }
+            }
+          },
+          {
+            "Kind": "Update",
+            "Index": 2,
+            "Value": {
+              "Enabled": false,
+              "Color": {
+                "PackedValue": 4294953024
+              },
+              "ScreenIntensityMultiplierCenter": 6,
+              "ScreenIntensityMultiplierEdge": 4
+            }
+          }
+        ],
+        "Removed": []
+      }
+    },
+    "DefinitionType": "VRage:Keen.VRage.Render.Data.FlareDefinition",
+    "PriorityOverride": false
+  }
+}

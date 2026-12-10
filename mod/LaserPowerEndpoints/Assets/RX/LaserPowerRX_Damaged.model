@@ -7,32 +7,48 @@
   "$Value": {
     "MaterialAssignments": [
       {
-        "MaterialName": "PaintedMetalColorable",
-        "MaterialReference": "be89c5c3-25ce-42e9-93f9-72ba32c3d8a7"
+        "MaterialName": "PaintedMetalGrey",
+        "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
       },
       {
         "MaterialName": "PaintedMetalDarker",
         "MaterialReference": "cb933a73-bce4-4224-a7d8-c5083935dac8"
       },
       {
-        "MaterialName": "PaintedMetalGrey",
-        "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
+        "MaterialName": "PaintedMetalColorable",
+        "MaterialReference": "be89c5c3-25ce-42e9-93f9-72ba32c3d8a7"
       },
       {
-        "MaterialName": "Chrome",
-        "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
+        "MaterialName": "GratingMetallic",
+        "MaterialReference": "2cc33fe2-00c5-4a64-a648-d1ea7aa8e3ee"
+      },
+      {
+        "MaterialName": "WarningStripes",
+        "MaterialReference": "d59772ba-11c5-42bf-bca7-e9b2393b8f27"
       },
       {
         "MaterialName": "EmissiveOff",
         "MaterialReference": "d2648963-ef2b-442d-af7b-ee3d79dad677"
       },
       {
-        "MaterialName": "LaserPowerCollectorGold",
-        "MaterialReference": "52cd4ceb-b751-401d-a3a6-dd76696406cb"
+        "MaterialName": "Chrome",
+        "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
+      },
+      {
+        "MaterialName": "BrushedMetal",
+        "MaterialReference": "0c3be477-8bff-4e2c-8a0e-d7d842905ae9"
+      },
+      {
+        "MaterialName": "Rubber",
+        "MaterialReference": "ea603341-6e46-42f7-afae-ce60b8848ec5"
       },
       {
         "MaterialName": "PaintedMetalYellow",
         "MaterialReference": "d74fe97a-dbf1-4b0f-8e1b-90f6fa3b1b27"
+      },
+      {
+        "MaterialName": "LaserPowerCollectorGold",
+        "MaterialReference": "52cd4ceb-b751-401d-a3a6-dd76696406cb"
       },
       {
         "MaterialName": "Terminal",
@@ -44,13 +60,17 @@
       {
         "AssetReference": "{G}262724a8-d9a5-5bd2-8b2c-75495fbf2d25",
         "UsedMaterials": [
-          "PaintedMetalColorable",
-          "PaintedMetalDarker",
           "PaintedMetalGrey",
-          "Chrome",
+          "PaintedMetalDarker",
+          "PaintedMetalColorable",
+          "GratingMetallic",
+          "WarningStripes",
           "EmissiveOff",
-          "LaserPowerCollectorGold",
+          "Chrome",
+          "BrushedMetal",
+          "Rubber",
           "PaintedMetalYellow",
+          "LaserPowerCollectorGold",
           "Terminal"
         ],
         "Transformations": {
@@ -58,6 +78,102 @@
             "X": 0.125,
             "Y": 0.125,
             "Z": 0.125
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}0fbb1c8b-eede-5a20-880a-e5441c007f33",
+        "UsedMaterials": [
+          "PaintedMetalGrey",
+          "PaintedMetalDarker",
+          "PaintedMetalColorable",
+          "GratingMetallic",
+          "WarningStripes",
+          "EmissiveOff",
+          "Chrome",
+          "BrushedMetal",
+          "Rubber",
+          "LaserPowerCollectorGold",
+          "PaintedMetalYellow",
+          "Terminal"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}518e1bea-1a90-5bca-8e0f-3c850cd975dd",
+        "UsedMaterials": [
+          "PaintedMetalGrey",
+          "PaintedMetalDarker",
+          "PaintedMetalColorable",
+          "Chrome",
+          "LaserPowerCollectorGold",
+          "PaintedMetalYellow"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}1e5081aa-ce03-51c8-8006-a887989fbc9e",
+        "UsedMaterials": [
+          "PaintedMetalColorable",
+          "EmissiveOff",
+          "LaserPowerCollectorGold",
+          "PaintedMetalGrey",
+          "Terminal"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}65d04216-a746-529e-8718-de8aab279c08",
+        "UsedMaterials": [
+          "PaintedMetalColorable"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
           },
           "Rotation": {
             "X": 0,

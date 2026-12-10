@@ -7,25 +7,28 @@ using Keen.VRage.Library.Collections.Readers;
 using Keen.VRage.Library.Definitions;
 using Keen.VRage.Library.Mathematics;
 using Keen.VRage.Library.Utils;
+using Keen.VRage.Render.Contracts;
 using Keen.VRage.Render.Materials;
 using SE2Core;
 
 namespace SE2LaserPowerTransmission.Game;
 
-internal enum LightState { Off, Red, Amber, Green }
+internal enum LightState { Off, Red, Amber, Green, Cyan, RedBlink }
 
 /// <summary>
 /// TX/RX status light. The model's light part uses the native EmissiveOff material (no glow); this swaps it for the
-/// native EmissiveRed/EmissiveGreen or the mod's amber emissive material through the block renderer, like the stock
-/// indicator components do.
+/// native EmissiveRed/EmissiveGreen, the mod's amber emissive or the TX cyan lens material through the block renderer,
+/// like the stock indicator components do, and on the plugin-rendered optics and yoke models.
 /// </summary>
 internal static class StatusIndicators
 {
+    private static readonly StringId Part = StringId.Get("EmissiveOff");
     private static readonly Dictionary<LightState, Guid> Materials = new()
     {
         [LightState.Red] = new("a68b9acc-bcaa-4023-9a26-10df67be55ca"),
         [LightState.Green] = new("78f2cbaa-112e-4068-99e7-c146d4da58f2"),
         [LightState.Amber] = new("b7a2c9d4-5e11-4f0a-9c3e-0a1f6d2e8b71"),
+        [LightState.Cyan] = new("417793f6-0053-418a-a615-374fc2b698af"),   // LaserPowerCyanLens
     };
     // Keyed by the server block's id; the client scene's block object has another id, so lookups use the world position.
     private static readonly ConcurrentDictionary<Guid, (Vector3D Position, LightState State)> States = new();
@@ -51,7 +54,11 @@ internal static class StatusIndicators
     internal static LightState Get(Vector3D position)
     {
         foreach (var entry in States.Values)
-            if ((entry.Position - position).LengthSquared() < 1) return entry.State;
+            if ((entry.Position - position).LengthSquared() < 1)
+                // Unpowered blinks red like the stock landing gear: 0.5 s on, 0.5 s off, in step for every block.
+                return entry.State == LightState.RedBlink
+                    ? Environment.TickCount64 / 500 % 2 == 0 ? LightState.Red : LightState.Off
+                    : entry.State;
         return LightState.Off;
     }
 
@@ -71,20 +78,43 @@ internal static class StatusIndicators
         }
     }
 
-    private static DictionaryReader<ResourceHandle<ModelAsset>, ImmutableArray<MeshPartMaterialPair>>? Replacements(LightState state, Guid model)
+    /// <summary>Same swap on a plugin-rendered subpart model (optics, yoke).</summary>
+    internal static void Apply(ModelEntity model, LightState state)
+    {
+        try
+        {
+            if (Material(state) is { } material) model.SetMaterial(Part, material);
+            else model.ResetMaterial(Part);
+        }
+        catch (Exception e)
+        {
+            if (_logged) return;
+            _logged = true;
+            Log.Write($"Status light update failed: {e.GetType().Name}: {e.Message}");
+        }
+    }
+
+    private static MaterialDefinition? Material(LightState state)
     {
         if (!Materials.TryGetValue(state, out var id)) return null;
+        if (Singleton<DefinitionManager>.Instance.TryGetDefinition<MaterialDefinition>(id, out var material)) return material;
+        Log.Write($"Status light material {id} is not loaded.");
+        return null;
+    }
+
+    private static DictionaryReader<ResourceHandle<ModelAsset>, ImmutableArray<MeshPartMaterialPair>>? Replacements(LightState state, Guid model)
+    {
+        if (!Materials.ContainsKey(state)) return null;
         if (Cache.TryGetValue((state, model), out var cached)) return cached;
         DictionaryReader<ResourceHandle<ModelAsset>, ImmutableArray<MeshPartMaterialPair>>? result = null;
-        if (Singleton<DefinitionManager>.Instance.TryGetDefinition<MaterialDefinition>(id, out var material))
+        if (Material(state) is { } material)
         {
             var map = new Dictionary<ResourceHandle<ModelAsset>, ImmutableArray<MeshPartMaterialPair>>
             {
-                [new ResourceHandle<ModelAsset>(model)] = [new MeshPartMaterialPair(StringId.Get("EmissiveOff"), material)],
+                [new ResourceHandle<ModelAsset>(model)] = [new MeshPartMaterialPair(Part, material)],
             };
             result = map;
         }
-        else Log.Write($"Status light material {id} is not loaded.");
         // Only cache a resolved material so a late definition load still works.
         if (result is not null) Cache[(state, model)] = result;
         return result;

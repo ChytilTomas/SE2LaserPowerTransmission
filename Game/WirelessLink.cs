@@ -172,14 +172,17 @@ internal sealed class WirelessLink(Guid id)
 #endif
     }
 
-    // No glow unless the block is built, switched on and supplied. Red: path blocked. Amber: standby, unpaired or tracking.
+    // No glow unless built. Blinking red: switched off or no power. Cyan: powered, not paired (ready to pair), aligning or starting.
+    // Amber: paired but cannot connect (path blocked, out of range, ineligible). Green: connected.
     private static LightState IndicatorState(PowerableBlockComponent block)
     {
-        if (!block.Functional || !block.Enabled || !block.Supplied) return LightState.Off;
+        if (!block.Functional) return LightState.Off;
+        if (!block.Enabled || !block.Supplied) return LightState.RedBlink;
         var tx = WirelessPairing.IsTx(block) ? WirelessPairing.Id(block) : WirelessPairing.Peer(block);
-        if (!Links.TryGetValue(tx, out var link)) return LightState.Amber;
+        if (!Links.TryGetValue(tx, out var link)) return LightState.Cyan;
         if (link._status == "Connected") return LightState.Green;
-        return link._obstruction is "Blocked" or "Query unavailable" ? LightState.Red : LightState.Amber;
+        if (link._obstruction is "Blocked" or "Query unavailable") return LightState.Amber;
+        return link._status == "Starting" || link._alignment is not ("Aligned" or "Unavailable") ? LightState.Cyan : LightState.Amber;
     }
 
     private static bool TryPair(Guid key, out PowerableBlockComponent tx, out PowerableBlockComponent rx)

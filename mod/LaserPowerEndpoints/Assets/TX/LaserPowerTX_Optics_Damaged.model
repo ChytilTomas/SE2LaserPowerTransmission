@@ -7,32 +7,44 @@
   "$Value": {
     "MaterialAssignments": [
       {
-        "MaterialName": "PaintedMetalColorable",
-        "MaterialReference": "be89c5c3-25ce-42e9-93f9-72ba32c3d8a7"
-      },
-      {
-        "MaterialName": "PaintedMetalDarker",
-        "MaterialReference": "cb933a73-bce4-4224-a7d8-c5083935dac8"
+        "MaterialName": "PaintedMetalGrey",
+        "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
       },
       {
         "MaterialName": "Chrome",
         "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
       },
       {
-        "MaterialName": "LaserPowerCyanLens",
-        "MaterialReference": "417793f6-0053-418a-a615-374fc2b698af"
+        "MaterialName": "PaintedMetalColorable",
+        "MaterialReference": "be89c5c3-25ce-42e9-93f9-72ba32c3d8a7"
       },
       {
-        "MaterialName": "PaintedMetalGrey",
-        "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
+        "MaterialName": "GratingMetallic",
+        "MaterialReference": "2cc33fe2-00c5-4a64-a648-d1ea7aa8e3ee"
+      },
+      {
+        "MaterialName": "PaintedMetalDarker",
+        "MaterialReference": "cb933a73-bce4-4224-a7d8-c5083935dac8"
       },
       {
         "MaterialName": "EmissiveOff",
         "MaterialReference": "d2648963-ef2b-442d-af7b-ee3d79dad677"
       },
       {
+        "MaterialName": "BrushedMetal",
+        "MaterialReference": "0c3be477-8bff-4e2c-8a0e-d7d842905ae9"
+      },
+      {
+        "MaterialName": "LaserPowerCyanLens",
+        "MaterialReference": "417793f6-0053-418a-a615-374fc2b698af"
+      },
+      {
         "MaterialName": "Rubber",
         "MaterialReference": "ea603341-6e46-42f7-afae-ce60b8848ec5"
+      },
+      {
+        "MaterialName": "PaintedMetalYellow",
+        "MaterialReference": "d74fe97a-dbf1-4b0f-8e1b-90f6fa3b1b27"
       }
     ],
     "MaterialStateOverrides": [],
@@ -40,13 +52,105 @@
       {
         "AssetReference": "{G}5faa6585-c9ba-5af0-8473-5b702300b579",
         "UsedMaterials": [
-          "PaintedMetalColorable",
-          "PaintedMetalDarker",
-          "Chrome",
-          "LaserPowerCyanLens",
           "PaintedMetalGrey",
+          "Chrome",
+          "PaintedMetalColorable",
+          "GratingMetallic",
+          "PaintedMetalDarker",
+          "EmissiveOff",
+          "BrushedMetal",
+          "LaserPowerCyanLens",
+          "Rubber",
+          "PaintedMetalYellow"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}64e4cbf2-86c9-5873-8542-bc3deb330323",
+        "UsedMaterials": [
+          "PaintedMetalGrey",
+          "Chrome",
+          "PaintedMetalColorable",
+          "GratingMetallic",
+          "PaintedMetalDarker",
+          "BrushedMetal",
+          "LaserPowerCyanLens",
           "EmissiveOff",
           "Rubber"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}d19d5047-5372-5bd5-856d-b7ecf4d6453a",
+        "UsedMaterials": [
+          "PaintedMetalGrey",
+          "Chrome",
+          "PaintedMetalColorable",
+          "PaintedMetalDarker",
+          "LaserPowerCyanLens",
+          "EmissiveOff"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}94ea3598-70de-5370-8376-cd5c5665e302",
+        "UsedMaterials": [
+          "PaintedMetalColorable"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}f09cd124-6d8c-5374-8411-077d2ddbb772",
+        "UsedMaterials": [
+          "PaintedMetalColorable"
         ],
         "Transformations": {
           "Translation": {

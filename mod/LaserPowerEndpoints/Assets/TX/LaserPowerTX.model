@@ -7,32 +7,40 @@
   "$Value": {
     "MaterialAssignments": [
       {
-        "MaterialName": "PaintedMetalColorable",
-        "MaterialReference": "be89c5c3-25ce-42e9-93f9-72ba32c3d8a7"
+        "MaterialName": "PaintedMetalGrey",
+        "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
       },
       {
         "MaterialName": "PaintedMetalDarker",
         "MaterialReference": "cb933a73-bce4-4224-a7d8-c5083935dac8"
       },
       {
-        "MaterialName": "Chrome",
-        "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
+        "MaterialName": "PaintedMetalColorable",
+        "MaterialReference": "be89c5c3-25ce-42e9-93f9-72ba32c3d8a7"
       },
       {
-        "MaterialName": "PaintedMetalGrey",
-        "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
+        "MaterialName": "GratingMetallic",
+        "MaterialReference": "2cc33fe2-00c5-4a64-a648-d1ea7aa8e3ee"
       },
       {
-        "MaterialName": "Rubber",
-        "MaterialReference": "ea603341-6e46-42f7-afae-ce60b8848ec5"
-      },
-      {
-        "MaterialName": "LaserPowerCyanLens",
-        "MaterialReference": "417793f6-0053-418a-a615-374fc2b698af"
+        "MaterialName": "WarningStripes",
+        "MaterialReference": "d59772ba-11c5-42bf-bca7-e9b2393b8f27"
       },
       {
         "MaterialName": "EmissiveOff",
         "MaterialReference": "d2648963-ef2b-442d-af7b-ee3d79dad677"
+      },
+      {
+        "MaterialName": "Chrome",
+        "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
+      },
+      {
+        "MaterialName": "BrushedMetal",
+        "MaterialReference": "0c3be477-8bff-4e2c-8a0e-d7d842905ae9"
+      },
+      {
+        "MaterialName": "Rubber",
+        "MaterialReference": "ea603341-6e46-42f7-afae-ce60b8848ec5"
       },
       {
         "MaterialName": "PaintedMetalYellow",
@@ -48,13 +56,15 @@
       {
         "AssetReference": "{G}604c5cb4-6c12-5271-8c9e-3b095f7fd07d",
         "UsedMaterials": [
-          "PaintedMetalColorable",
-          "PaintedMetalDarker",
-          "Chrome",
           "PaintedMetalGrey",
-          "Rubber",
-          "LaserPowerCyanLens",
+          "PaintedMetalDarker",
+          "PaintedMetalColorable",
+          "GratingMetallic",
+          "WarningStripes",
           "EmissiveOff",
+          "Chrome",
+          "BrushedMetal",
+          "Rubber",
           "PaintedMetalYellow",
           "Terminal"
         ],
@@ -63,6 +73,75 @@
             "X": 0.125,
             "Y": 0.125,
             "Z": 0.125
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}1889aa33-7da3-5139-858d-1adfd6c4bd08",
+        "UsedMaterials": [
+          "PaintedMetalGrey",
+          "PaintedMetalDarker",
+          "PaintedMetalColorable",
+          "GratingMetallic",
+          "WarningStripes",
+          "EmissiveOff",
+          "Chrome",
+          "BrushedMetal",
+          "Rubber",
+          "Terminal"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}eb573a03-f4af-5e01-8f8e-2c16b0273d94",
+        "UsedMaterials": [
+          "PaintedMetalColorable",
+          "EmissiveOff",
+          "PaintedMetalGrey",
+          "Terminal"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}1e93a9fa-b667-5faf-841c-33048b6878e5",
+        "UsedMaterials": [
+          "PaintedMetalColorable"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
           },
           "Rotation": {
             "X": 0,

@@ -11,16 +11,40 @@
         "MaterialReference": "cb933a73-bce4-4224-a7d8-c5083935dac8"
       },
       {
+        "MaterialName": "BrushedMetal",
+        "MaterialReference": "0c3be477-8bff-4e2c-8a0e-d7d842905ae9"
+      },
+      {
         "MaterialName": "PaintedMetalColorable",
         "MaterialReference": "be89c5c3-25ce-42e9-93f9-72ba32c3d8a7"
+      },
+      {
+        "MaterialName": "EmissiveOff",
+        "MaterialReference": "d2648963-ef2b-442d-af7b-ee3d79dad677"
+      },
+      {
+        "MaterialName": "Chrome",
+        "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
       },
       {
         "MaterialName": "PaintedMetalGrey",
         "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
       },
       {
-        "MaterialName": "Chrome",
-        "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
+        "MaterialName": "WarningStripes",
+        "MaterialReference": "d59772ba-11c5-42bf-bca7-e9b2393b8f27"
+      },
+      {
+        "MaterialName": "GratingMetallic",
+        "MaterialReference": "2cc33fe2-00c5-4a64-a648-d1ea7aa8e3ee"
+      },
+      {
+        "MaterialName": "Rubber",
+        "MaterialReference": "ea603341-6e46-42f7-afae-ce60b8848ec5"
+      },
+      {
+        "MaterialName": "PaintedMetalYellow",
+        "MaterialReference": "d74fe97a-dbf1-4b0f-8e1b-90f6fa3b1b27"
       }
     ],
     "MaterialStateOverrides": [],
@@ -29,9 +53,103 @@
         "AssetReference": "{G}4e68b0e6-3a77-5c06-843c-1e8aafecfbb0",
         "UsedMaterials": [
           "PaintedMetalDarker",
+          "BrushedMetal",
           "PaintedMetalColorable",
+          "EmissiveOff",
+          "Chrome",
           "PaintedMetalGrey",
-          "Chrome"
+          "WarningStripes",
+          "GratingMetallic",
+          "Rubber",
+          "PaintedMetalYellow"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}64c4c951-f8cf-5fa2-8f02-5e61fd12f4c3",
+        "UsedMaterials": [
+          "PaintedMetalDarker",
+          "BrushedMetal",
+          "PaintedMetalColorable",
+          "EmissiveOff",
+          "Chrome",
+          "PaintedMetalGrey",
+          "WarningStripes",
+          "GratingMetallic",
+          "Rubber"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}98b9e3e0-2507-5953-88c2-35e515604fe9",
+        "UsedMaterials": [
+          "PaintedMetalDarker",
+          "Chrome",
+          "PaintedMetalColorable",
+          "PaintedMetalGrey"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}063fd1ac-4a8d-583c-8094-3b278380be64",
+        "UsedMaterials": [
+          "PaintedMetalColorable",
+          "EmissiveOff"
+        ],
+        "Transformations": {
+          "Translation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Rotation": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "Scale": 1
+        }
+      },
+      {
+        "AssetReference": "{G}8d4148fe-4e52-53f7-8b33-edeedf5e53b3",
+        "UsedMaterials": [
+          "PaintedMetalColorable"
         ],
         "Transformations": {
           "Translation": {

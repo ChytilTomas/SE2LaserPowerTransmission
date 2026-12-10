@@ -21,7 +21,7 @@ for (const role of ['TX', 'RX']) for (const [src, out] of [['_Fractured', '_Dama
   let text = fs.readFileSync(stem + src + '.fbx', 'utf8');
   let n = 0;
   const zs = [...text.matchAll(/Vertices: \*\d+ \{ a: ([^}]*) \}/g)].flatMap(m => m[1].split(',').map(Number).filter((_, i) => i % 3 === 2));
-  zLo = Math.min(...zs); zHi = Math.max(...zs);
+  zLo = zs.reduce((a, b) => Math.min(a, b)); zHi = zs.reduce((a, b) => Math.max(a, b));
   text = text.replace(/Vertices: \*(\d+) \{ a: ([^}]*) \}/g, (_, count, list) => {
     const v = list.split(',').map(Number), out = [];
     for (let i = 0; i < v.length; i += 3) out.push(...deform(v.slice(i, i + 3)));

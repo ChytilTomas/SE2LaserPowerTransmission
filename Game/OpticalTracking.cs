@@ -581,7 +581,8 @@ internal static class OpticalTracking
                 continue;
             }
             var light = StatusIndicators.Get(part.Block.Data.GetWorldTransform().Position);
-            if (part.Light != light)
+            bool relight = part.Light != light;
+            if (relight)
             {
                 StatusIndicators.Apply(entry.Key, part.Mount.Base, light);
                 part.Light = light;
@@ -602,9 +603,9 @@ internal static class OpticalTracking
             var color = part.Block.Color;
             bool recolor = !Nullable.Equals(color, part.Color);
             UpdateRenderPart(render, part.Grid.RenderRootEntity, damaged ? part.Mount.OpticsDamaged : part.Mount.Optics, gridLocal * pose.Transform,
-                ref part.Model, ref part.Transform, color, recolor);
+                ref part.Model, ref part.Transform, color, recolor, light, relight);
             UpdateRenderPart(render, part.Grid.RenderRootEntity, damaged ? part.Mount.YokeDamaged : part.Mount.Yoke, gridLocal * pose.Yoke,
-                ref part.Yoke, ref part.YokeTransform, color, recolor);
+                ref part.Yoke, ref part.YokeTransform, color, recolor, light, relight);
             part.Color = color;
         }
     }
@@ -620,7 +621,8 @@ internal static class OpticalTracking
     }
 
     private static void UpdateRenderPart(RenderContracts render, RootEntity root, Guid asset,
-        RelativeTransform transform, ref ModelEntity model, ref RelativeTransform? last, ColorHSV? color, bool recolor)
+        RelativeTransform transform, ref ModelEntity model, ref RelativeTransform? last, ColorHSV? color, bool recolor,
+        LightState light, bool relight)
     {
         if (!model.IsValid)
         {
@@ -628,6 +630,7 @@ internal static class OpticalTracking
                 root, RenderFlags.Visible | RenderFlags.IsBlockGrid);
             last = transform;
             recolor = color.HasValue;
+            relight = true;
         }
         else if (last is not { } previous || !transform.Equals(previous))
         {
@@ -637,6 +640,9 @@ internal static class OpticalTracking
         if (recolor)
             model.SetEntityCustomData<ColoringCustomData>(color is { } hsv
                 ? new ColoringCustomData { PrimaryColoringHSV = hsv } : null);
+        // The accent lights on the moving parts follow the block's status light.
+        if (relight)
+            StatusIndicators.Apply(model, light);
     }
 }
 #endif
