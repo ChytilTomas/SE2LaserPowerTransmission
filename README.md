@@ -3,7 +3,7 @@
 A community **prototype** for **Space Engineers 2** (technically a plugin plus block content): directional wireless power with a **Laser Transmitter (TX)** and a **Laser Receiver (RX)** block that
 move electrical power between two separate static grids over 3 m to 50 km, as long as the two dishes can see each other.
 
-**v1.0.0 is the first stable release.** It is a complete visual overhaul of v1.0.0-rc1: redesigned TX and RX models with
+**v1.0.0 was the first stable release; v1.0.1 is a packaging update.** v1.0.1 changes no code, gameplay or content: it ships the exported block content in the plugin build output (`Mod\`), so loaders that build from source, such as the SE2 Plugin Loader, can load the blocks. The 1.0.0 release was a complete visual overhaul of v1.0.0-rc1: redesigned TX and RX models with
 integrated status lights, a new layered laser beam and endpoint effects. Power balance, pairing and saves are unchanged.
 It was developed and played in **single-player Survival** only; multiplayer, dedicated servers and large worlds are untested.
 See [Compatibility](#compatibility) for what was tested automatically and what was tested live, and
@@ -127,8 +127,8 @@ share it with people you know and not through Steam Workshop or mod.io.
 
 ## Installation
 
-1. Download `LaserPowerTransmission-v1.0.0.zip` from the [Releases](../../releases) page and check it against
-   `LaserPowerTransmission-v1.0.0.zip.sha256`.
+1. Download `LaserPowerTransmission-v1.0.1.zip` from the [Releases](../../releases) page and check it against
+   `LaserPowerTransmission-v1.0.1.zip.sha256`.
 2. Unzip anywhere and double-click `launch.cmd`. It finds the game through Steam and starts it with the prototype and its block content.
    If Steam is not found, run `.\find-game.ps1 -SteamDir "<folder containing steam.exe>"` once in PowerShell.
 3. Manual launch (e.g. a Steam launch option):
@@ -223,7 +223,7 @@ Requires the retail game, the Space Engineers 2 Mod SDK (for the mod export), .N
 ./build-prototype.ps1        # prototype code, bin\Build\DirectionalPowerPrototype
 ./deploy-prototype.ps1       # export the mod with the SDK and deploy to bin\DirectionalPowerPrototype
 ./launch-prototype.ps1       # start the game with the prototype and its content
-./package-rc.ps1 -Version 1.0.0   # release package under dist\ (fault injection compiled out)
+./package-rc.ps1 -Version 1.0.1   # release package under dist\ (fault injection compiled out)
 dotnet run --project checks/FundedLink -p:Game2Dir="<Game2 dir>" -- "<Game2 dir>"   # offline regression tests
 ```
 

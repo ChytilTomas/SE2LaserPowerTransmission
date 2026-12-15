@@ -1,8 +1,8 @@
-# Laser Power Transmission 1.0.0
+# Laser Power Transmission 1.0.1
 
 Space Engineers 2 prototype (plugin and block content): a directional laser transmitter (TX) and receiver (RX) that move electrical power
 between two separate static grids, 3 m to 50 km, with line of sight. Built for the game build in `built-for.txt`.
-Version 1.0.0 is the first stable release: redesigned TX and RX models with status lights, a new beam and endpoint effects.
+Version 1.0.1 repackages 1.0.0 (same code and content; the block content now also ships in the plugin build output). Version 1.0.0 was the first stable release: redesigned TX and RX models with status lights, a new beam and endpoint effects.
 Power balance, pairing and saves are unchanged from 1.0.0-rc1.
 
 Licence: MIT (see `LICENSE`, `THIRD_PARTY_NOTICES.md`). Pictures and the full documentation are in the project's README on GitHub.
