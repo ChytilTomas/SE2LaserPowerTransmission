@@ -1,0 +1,18 @@
+{
+  "$Bundles": {
+    "Game2": "4.0.0.3111",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.0.0.3111"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.GameSystems.Progression.ProgressionInitialUnlockConfigurationObjectBuilder",
+  "$Value": {
+    "Blocks": {
+      "$DeltaEncoded": true,
+      "Removed": [],
+      "Added": [
+        "8b2629a1-2342-512a-9c65-d5465567a04b",
+        "d81b4eea-cbbb-5004-a737-a5655b3b43bc"
+      ]
+    }
+  }
+}

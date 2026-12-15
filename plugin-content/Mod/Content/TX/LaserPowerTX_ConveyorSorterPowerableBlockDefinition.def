@@ -1,0 +1,18 @@
+{
+  "$Bundles": {
+    "Game2": "2.0.1.2229",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "2.0.1.2229"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.CubeBlocks.PowerableBlockDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "edf520bd-291f-536a-97f2-e3c45d32de24",
+    "UIData": {
+      "Name": "LPT_Transmitter",
+      "Icon": "{G}30e77a08-ae87-5703-8e22-9a0377c2b749"
+    },
+    "PlacerDefinition": "51924c28-667d-475c-8240-b816be11cf97",
+    "Recipe": "e1fb6d9d-231a-5315-8881-864dc5b631d1",
+    "BlockKind": "b9c765c6-b732-502d-ac75-3bd8cbd3115c"
+  }
+}

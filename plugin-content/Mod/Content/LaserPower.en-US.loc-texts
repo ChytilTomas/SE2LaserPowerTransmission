@@ -1,0 +1,8 @@
+{
+  "LPT_Transmitter": "Laser Power Transmitter",
+  "LPT_Receiver": "Laser Power Receiver",
+  "LPT_Category": "Laser Power",
+  "LPT_TransmitterDesc": "Beams electricity to one paired receiver (3 m to 50 km). Needs line of sight and local startup power.",
+  "LPT_ReceiverDesc": "Receives a paired transmitter's beam and feeds your grid, up to 50 MW. Needs line of sight and local startup power.",
+  "LPT_CategoryTip": "Directional wireless electricity between two grids."
+}

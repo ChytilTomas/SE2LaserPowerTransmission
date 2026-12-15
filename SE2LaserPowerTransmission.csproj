@@ -81,6 +81,12 @@
     <EmbeddedResource Include="audio.json" LogicalName="LaserPowerTransmission.audio.json" />
   </ItemGroup>
 
+  <!-- Exported block content (SDK export of mod/LaserPowerEndpoints, refreshed from bin/<flavor>/Mod after a content change).
+       Shipped next to the DLL as Mod\: a plugin loader that finds Mod\*.vrgproj passes it to the game with -projectPaths. -->
+  <ItemGroup>
+    <None Include="plugin-content/Mod/**" Link="Mod/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Game assemblies: referenced in place, never copied (Private=false). Add more as needed;
        unused references cost nothing. -->
   <ItemGroup>
