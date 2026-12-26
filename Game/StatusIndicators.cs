@@ -23,6 +23,11 @@ internal enum LightState { Off, Red, Amber, Green, Cyan, RedBlink }
 internal static class StatusIndicators
 {
     private static readonly StringId Part = StringId.Get("EmissiveOff");
+    // The lamps of the base in the intact, fractured and damaged model; a name a model lacks has no effect.
+    private static readonly StringId[] BaseParts =
+    [
+        Part, .. from piece in OpticalTracking.BasePieces from section in new[] { "", "_Pod", "_Cover" } select StringId.Get($"{piece}{section}-EmissiveOff"),
+    ];
     private static readonly Dictionary<LightState, Guid> Materials = new()
     {
         [LightState.Red] = new("a68b9acc-bcaa-4023-9a26-10df67be55ca"),
@@ -62,11 +67,11 @@ internal static class StatusIndicators
         return LightState.Off;
     }
 
-    internal static void Apply(BlockRenderComponent render, Guid model, LightState state)
+    internal static void Apply(BlockRenderComponent render, Guid[] models, LightState state)
     {
         try
         {
-            var map = Replacements(state, model);
+            var map = Replacements(state, models);
             render.SetMaterialReplacements(typeof(StatusIndicators), map);
             Log.Write($"Status light applied: {state}, replacement {(map is null ? "none" : "set")}.");
         }
@@ -102,21 +107,18 @@ internal static class StatusIndicators
         return null;
     }
 
-    private static DictionaryReader<ResourceHandle<ModelAsset>, ImmutableArray<MeshPartMaterialPair>>? Replacements(LightState state, Guid model)
+    private static DictionaryReader<ResourceHandle<ModelAsset>, ImmutableArray<MeshPartMaterialPair>>? Replacements(LightState state, Guid[] models)
     {
         if (!Materials.ContainsKey(state)) return null;
-        if (Cache.TryGetValue((state, model), out var cached)) return cached;
+        if (Cache.TryGetValue((state, models[0]), out var cached)) return cached;
         DictionaryReader<ResourceHandle<ModelAsset>, ImmutableArray<MeshPartMaterialPair>>? result = null;
         if (Material(state) is { } material)
         {
-            var map = new Dictionary<ResourceHandle<ModelAsset>, ImmutableArray<MeshPartMaterialPair>>
-            {
-                [new ResourceHandle<ModelAsset>(model)] = [new MeshPartMaterialPair(Part, material)],
-            };
-            result = map;
+            ImmutableArray<MeshPartMaterialPair> lamps = [.. BaseParts.Select(part => new MeshPartMaterialPair(part, material))];
+            result = models.ToDictionary(model => new ResourceHandle<ModelAsset>(model), _ => lamps);
         }
         // Only cache a resolved material so a late definition load still works.
-        if (result is not null) Cache[(state, model)] = result;
+        if (result is not null) Cache[(state, models[0])] = result;
         return result;
     }
 }

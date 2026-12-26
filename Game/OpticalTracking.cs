@@ -2,22 +2,29 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Keen.Game2.Client.GameSystems.BlockPlacement.BlockPlacer;
 using Keen.Game2.Client.GameSystems.Render;
 using Keen.Game2.Client.WorldObjects.CubeBlocks.Render;
 using Keen.Game2.Client.WorldObjects.CubeGrids;
+using Keen.Game2.Simulation.GameSystems.BlockPlacement;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
+using Keen.Game2.Simulation.WorldObjects.CubeBlocks.Models;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids.Physicss;
 using Keen.VRage.Core.Game.Components;
 using Keen.VRage.DCS.Builders;
 using Keen.VRage.DCS.ObjectBuilders;
 using Keen.VRage.Core.Model;
+using Keen.VRage.Core.Physics;
 using Keen.VRage.Physics;
 using Keen.VRage.Physics.Colliders;
+using Keen.VRage.Physics.Colliders.BreakableCollider;
 using Keen.VRage.Physics.Components;
 using Keen.VRage.Physics.Queries;
 using Keen.VRage.Core;
 using Keen.VRage.Core.Game.Data;
+using Keen.VRage.Core.Game.GameSystems.Queries;
+using Keen.VRage.Core.Game.Systems;
 using Keen.VRage.DCS.Accessors;
 using Keen.VRage.DCS.Components;
 using Keen.VRage.DCS.Scenes;
@@ -31,7 +38,7 @@ using SE2Core;
 
 namespace SE2LaserPowerTransmission.Game;
 
-internal static class OpticalTracking
+internal static partial class OpticalTracking
 {
     internal static readonly Guid TxDefinition = new("edf520bd-291f-536a-97f2-e3c45d32de24");
     internal static readonly Guid RxDefinition = new("0ddc9465-7f9d-5805-9d07-634fb630aba8");
@@ -45,11 +52,13 @@ internal static class OpticalTracking
     private static readonly Mount Tx = new(
         new("dc09351e-a09a-4498-86b4-7acb4b1f307f"), new("75cf95d3-bc7c-46c8-a422-34379e23ee30"),
         new("2872dd1b-bdc9-5f96-9f7c-d78c5f54c61d"), new(0, 0, -2.70f), 1.964f, 1, 0,
-        new("a75f0a8c-4a83-52ea-844e-92ca3a873423"), new("1f06af6f-6367-57e5-83e9-8a5f11b9f9e8"));
+        new("a75f0a8c-4a83-52ea-844e-92ca3a873423"), new("1f06af6f-6367-57e5-83e9-8a5f11b9f9e8"),
+        new("c0e4fc82-f8f9-5e51-8d62-697d878e051c"), new("328d2826-c457-50d4-896c-dd5c3a85c5d1"));
     private static readonly Mount Rx = new(
         new("dc09351e-a09a-4498-86b4-7acb4b1f307e"), new("75cf95d3-bc7c-46c8-a422-34379e23ee31"),
         new("e5c20cee-670b-5242-9dd4-f536a904fd23"), new(0, 0, -3.95f), .42f - .362f, -1, MathF.PI / 2 - .27f,
-        new("e3a0d078-a706-52df-8387-e4a093e4637d"), new("acdf47ca-7f4a-5b17-845b-b203ac80fce1"));
+        new("e3a0d078-a706-52df-8387-e4a093e4637d"), new("acdf47ca-7f4a-5b17-845b-b203ac80fce1"),
+        new("998ed1a5-b3cd-5c76-93a0-cb53a91e7d70"), new("5c0835d8-f036-5102-8463-16efe9e84b5c"));
     // Conservative bounds of the approved optical FBX, sliced along its local Y axis.
     // Each face is clipped at the slice boundaries before computing these extents.
     private static readonly BoundingBox[] TxSweep =
@@ -62,28 +71,38 @@ internal static class OpticalTracking
     ];
     private static readonly BoundingBox[] RxSweep =
     [
-        new(new(-1.978f,-2.547f,-0.452f), new(1.978f,-1.350f,0.421f)),
-        new(new(-2.283f,-1.350f,-0.710f), new(2.283f,-0.649f,0.440f)),
-        new(new(-2.470f,-0.650f,-1.030f), new(2.470f,0.651f,0.326f)),
-        new(new(-2.206f,0.649f,-1.162f), new(2.206f,1.350f,-0.034f)),
-        new(new(-1.798f,1.350f,-1.308f), new(1.798f,2.274f,-0.317f)),
+        new(new(-1.742f,-2.212f,-0.220f), new(1.742f,-1.348f,0.362f)),
+        new(new(-2.082f,-1.352f,-0.414f), new(2.082f,-0.647f,0.670f)),
+        new(new(-2.462f,-0.653f,-0.774f), new(2.462f,0.653f,0.793f)),
+        new(new(-1.996f,0.648f,-0.968f), new(1.996f,1.352f,0.500f)),
+        new(new(-1.516f,1.348f,-1.115f), new(1.516f,1.961f,-0.034f)),
     ];
+    // The TX C-arm: left arm with its bearing, right bearing, carriage, neck. mod/gimbal/check_colliders.py checks both
+    // TX lists against the exported meshes.
     private static readonly BoundingBox[] TxYoke =
     [
-        new(new(-1.59f,-.27f,2.405f),new(1.59f,.27f,2.575f)),
-        new(new(-1.67f,-.30f,-.30f),new(-1.35f,.30f,2.50f)),
-        new(new(1.35f,-.30f,-.30f),new(1.67f,.30f,2.50f)),
+        new(new(-1.98f,-.51f,-1.33f),new(-.82f,.51f,1.10f)),
+        new(new(1.08f,-.45f,-.37f),new(1.83f,.45f,1.10f)),
+        new(new(-1.53f,-.55f,1.00f),new(1.53f,.55f,2.05f)),
+        new(new(-1.03f,-1.03f,2.00f),new(1.03f,1.03f,3.27f)),
     ];
+    // The RX C-arm: the long left horn in three steps, both lower quarters, right bearing and short horn, carriage with the
+    // turntable. mod/collector/check_colliders.py --fit measures both RX lists on the exported meshes and checks them.
     private static readonly BoundingBox[] RxYoke =
     [
-        new(new(-2.58f,-.26f,2.645f),new(2.58f,.26f,2.815f)),
-        new(new(-2.70f,-.27f,-.269f),new(-2.42f,.27f,2.73f)),
-        new(new(2.42f,-.27f,-.269f),new(2.70f,.27f,2.73f)),
+        new(new(-2.245f,-.15f,-2.00f),new(-1.32f,.15f,-1.00f)),
+        new(new(-2.745f,-.395f,-1.00f),new(-2.065f,.395f,.60f)),
+        new(new(-2.475f,-.24f,.60f),new(-1.54f,.24f,1.70f)),
+        new(new(2.21f,-.30f,-.37f),new(2.585f,.30f,.60f)),
+        new(new(1.54f,-.24f,.60f),new(2.41f,.24f,1.70f)),
+        new(new(-1.975f,-.25f,1.70f),new(1.94f,.25f,2.00f)),
+        new(new(-1.69f,-1.00f,2.00f),new(1.67f,1.00f,3.27f)),
     ];
 
     private sealed record Mount(Guid Optics, Guid Yoke, Guid Base, Vector3 Pivot, float CentreOffset,
-        int ForwardSign, float Rest, Guid OpticsDamaged, Guid YokeDamaged)
+        int ForwardSign, float Rest, Guid OpticsDamaged, Guid YokeDamaged, Guid Fractured, Guid BaseDamaged)
     {
+        internal readonly Guid[] Models = [Base, Fractured, BaseDamaged];
         internal Aim RestAim => new(0, Rest);
         internal Vector3 Position => Pivot + BlockOffset;
         internal Vector3 Forward => new(0, ForwardSign * MathF.Cos(Rest), -MathF.Sin(Rest));
@@ -92,11 +111,18 @@ internal static class OpticalTracking
     internal readonly record struct Aim(float Yaw, float Elevation);
     private readonly record struct Pose(RelativeTransform Transform, RelativeTransform Yoke, Vector3 Centre, Vector3 Forward);
     private readonly record struct Endpoint(Aim Aim, Pose Pose, Vector3I? ObstructingCell);
-    private sealed record Motion(Aim Aim, long Time);
-    private sealed record RenderPose(Mount Mount, Vector3D Origin, Pose Pose);
+    private const float DegreesPerMs = .030f;
+    // Left: seconds until the head arrives, 0 while it stands or only creeps after a drifting partner.
+    private sealed record Motion(Aim Aim, long Time, float Left = 0);
+    private sealed record RenderPose(Mount Mount, Vector3D Origin, Pose Pose, Guid Id, float Left);
+    internal readonly record struct Head(Guid Id, bool Transmitter, Vector3D Position, float Left);
     private sealed record RenderSnapshot(Scene Scene, List<RenderPose> Poses);
     private static readonly ConditionalWeakTable<FunctionalBlockComponent, Motion> Motions = new();
     private static RenderSnapshot? _snapshot;
+    // The pieces of the fractured and damaged models (mod/pieces.py). The TX has one head piece less; a name a model lacks has no effect.
+    internal static readonly string[] BasePieces = PieceNames(1, 10, "");
+    private static readonly string[] ArmPieces = PieceNames(11, 2, "_Arm"), HeadPieces = PieceNames(13, 3, "_Head");
+    private static string[] PieceNames(int first, int count, string part) => [.. Enumerable.Range(first, count).Select(i => $"Fracture_{i:00}{part}")];
     private static readonly ConcurrentDictionary<CubeBlockComponent, AnimatedCollider> Colliders = new(ReferenceEqualityComparer.Instance);
     private static readonly ConcurrentDictionary<Guid, byte> MissingColliders = new();
 
@@ -106,37 +132,122 @@ internal static class OpticalTracking
         internal readonly Mount Mount;
         internal bool LoggedMove;
         internal readonly ICompoundCollider Compound;
-        private readonly IPhysicsCollider _yoke;
-        private readonly IPhysicsCollider _head;
-        private readonly uint[] _indices = new uint[2];
+        private readonly (IPhysicsCollider Body, IPhysicsCollider Yoke, IPhysicsCollider Head) _whole;
+        private IPhysicsCollider _yoke;
+        private IPhysicsCollider _head;
+        private FractureId[] _lost = [];
+        private bool _broken;
+        private readonly List<IPhysicsCollider> _remains = [];
+        private readonly uint[] _indices = new uint[3];     // base, arm, head
         private Pose _pose;
+        private Pose _aimed;
 
         internal AnimatedCollider(IPhysicsColliders physics, Mount mount, IPhysicsCollider body,
             IPhysicsCollider yoke, IPhysicsCollider head, Pose pose)
         {
             Mount = mount;
+            _whole = (body, yoke, head);
             _yoke = yoke;
             _head = head;
             Compound = (ICompoundCollider)physics.AllocateCollider(new DynamicCompoundColliderArgs(3, animated: true));
-            Span<uint> indices = stackalloc uint[3];
-            Compound.AddSubColliderList([new(body), Instance(yoke, pose.Yoke), Instance(head, pose.Transform)], indices);
-            indices[1..].CopyTo(_indices);
-            if (body.TryGetMassProperties(out var mass))
+            Compound.AddSubColliderList([new(body), Instance(yoke, pose.Yoke), Instance(head, pose.Transform)], _indices);
+            // The solid bases are smaller than their blocks. The mass stays spread over the full block (TX 5 m cube, RX half
+            // as high) as released, so the balance of existing ships does not change.
+            using var full = physics.AllocateBox(new BoxColliderArgs(BlockOffset, new Vector3(2.5f, 2.5f, mount == Tx ? 2.5f : 1.25f)));
+            physics.SetScaledMassProperties(full);
+            if (full.TryGetMassProperties(out var mass))
                 Compound.SetMassProperties(in mass);
-            _pose = pose;
+            _pose = _aimed = pose;
+        }
+
+        /// <summary>
+        /// Follows the pieces the block has lost. It works without some of its plinth: then only the base shrinks and the arm and head stay whole
+        /// and aim. Without a critical piece it is broken: the model shows what is left of the parked arm and head, and the same pieces stay solid.
+        /// </summary>
+        internal void Break(IRootBreakableCollider pieces, FractureId[] lost, bool broken)
+        {
+            if (lost.AsSpan().SequenceEqual(_lost) || lost.Length == pieces.Fractures.Length)
+                return;
+            var old = _remains.ToArray();
+            _remains.Clear();
+            _lost = lost;
+            _broken = broken;
+            var body = lost.Length == 0 ? _whole.Body : Remains(pieces, BasePieces);
+            (_yoke, _head, _pose) = (_whole.Yoke, _whole.Head, _aimed);
+            if (_broken)      // the shapes of the pieces stand in the space of the block, already parked
+                (_yoke, _head, _pose) = (Remains(pieces, ArmPieces), Remains(pieces, HeadPieces),
+                    _pose with { Yoke = RelativeTransform.Identity, Transform = RelativeTransform.Identity });
+            Compound.UpdateSubColliderList(_indices, [new(body), Instance(_yoke, _pose.Yoke), Instance(_head, _pose.Transform)]);
+            foreach (var shape in old) shape.Dispose();
+        }
+
+        // The compound needs all three parts: one that is gone completely repeats a piece that is still there.
+        private IPhysicsCollider Remains(IRootBreakableCollider shape, string[] pieces)
+        {
+            var left = shape.Fractures.ToArray().Select(f => f.Id).Where(id => !_lost.Contains(id)).ToArray();
+            var own = left.Where(id => pieces.Contains(id.Id.ToString())).ToArray();
+            using Keen.VRage.Library.Memory.Buffer<IPhysicsCollider> parts = default;
+            foreach (var id in own.Length > 0 ? own : left[..1])
+                parts.Add(shape.MakePiece([id]));
+            var group = Keen.Game2.Simulation.GameSystems.Models.ColliderLoadingHelpers.GroupColliders(parts);
+            foreach (var part in parts.Data) part.Dispose();
+            _remains.Add(group);
+            return group;
+        }
+
+        internal void Dispose()
+        {
+            Compound.Dispose();
+            foreach (var shape in _remains) shape.Dispose();
         }
 
         internal bool IsMovingPart(SubColliderKey key)
         {
             var index = Compound.GetLocalColliderIndex(key);
-            return index == _indices[0] || index == _indices[1];
+            return index == _indices[1] || index == _indices[2];
+        }
+
+        /// <summary>The first point of the arm or head on a line, in block space like the line.</summary>
+        internal (ColliderSweepQueryHit Hit, string Part)? CastMoving(Line line)
+        {
+            var pose = _pose;
+            (ColliderSweepQueryHit Hit, string Part)? first = null;
+            foreach (var (collider, transform, part) in new[] { (_yoke, pose.Yoke, "arm"), (_head, pose.Transform, "head") })
+            {
+                using var hits = Keen.VRage.Library.Memory.Buffer.Inline1<ColliderSweepQueryHit>("LaserMovingPart");
+                var from = RelativeTransform.TransformInv(line.From, transform);
+                collider.CastRay(hits, new RayCastArgs { Position = from, Direction = RelativeTransform.TransformInv(line.To, transform) - from },
+                    Quaternion.Identity, CollisionPreset.Closest);
+                if (hits.Count == 0 || first is { } other && other.Hit.Fraction <= hits[0].Fraction) continue;
+                var hit = hits[0];
+                hit.Position = RelativeTransform.Transform((Vector3)hit.Position, transform);
+                hit.Normal = RelativeTransform.TransformDirection(hit.Normal, transform);
+                first = (hit, part);
+            }
+            return first;
+        }
+
+        internal (float Distance, string Part)? NearestMoving(Vector3 point, float within)
+        {
+            var pose = _pose;
+            (float Distance, string Part)? nearest = null;
+            foreach (var (collider, transform, part) in new[] { (_yoke, pose.Yoke, "arm"), (_head, pose.Transform, "head") })
+            {
+                using var hits = Keen.VRage.Library.Memory.Buffer.Inline1<ColliderNearestQueryHit>("LaserMovingPart");
+                collider.QueryPoint(hits, new PointQueryArgs { Position = RelativeTransform.TransformInv(point, transform), MaxDistance = within },
+                    Quaternion.Identity, CollisionPreset.Closest);
+                if (hits.Count > 0 && (nearest is not { } other || hits[0].SeparatingDistance < other.Distance))
+                    nearest = (MathF.Max(0, (float)hits[0].SeparatingDistance), part);
+            }
+            return nearest;
         }
 
         internal void Move(Pose pose)
         {
-            if (_pose == pose)
+            _aimed = pose;
+            if (_pose == pose || _broken)      // a broken block does not turn
                 return;
-            Compound.UpdateSubColliderList(_indices, [Instance(_yoke, pose.Yoke), Instance(_head, pose.Transform)]);
+            Compound.UpdateSubColliderList(_indices.AsSpan(1), [Instance(_yoke, pose.Yoke), Instance(_head, pose.Transform)]);
             _pose = pose;
         }
 
@@ -152,12 +263,29 @@ internal static class OpticalTracking
         internal ModelEntity Model;
         internal ModelEntity Yoke;
         internal bool Damaged;
+        internal bool ParkedHidden;
         internal RelativeTransform? Transform;
         internal RelativeTransform? YokeTransform;
         internal ColorHSV? Color;
         internal LightState? Light;
+        internal readonly Dictionary<Keen.Game2.Client.GameSystems.Decals.DecalInstance, Mark> Marks = [];
+        internal bool MarksParked;
+        internal Keen.VRage.Game.Components.Fractures.IFractureSpawner? Watched;
+        internal void PieceSpawned(HashSet<FractureId> pieces, Entity flying) => MarksFollowPiece(this, pieces, flying);
+        internal void Forget(Entity tracker, Keen.Game2.Client.GameSystems.Decals.DecalInstance mark) => ForgetMark(this, tracker, mark);
     }
     private static readonly ConcurrentDictionary<BlockRenderComponent, RenderPart> Parts = new();
+    // Mesh parts of the arm and head inside the fractured and damaged models, "<group>-<material>" (mod/far_models.py). A name a model lacks has no effect.
+    private static readonly StringId[] ParkedParts =
+    [
+        .. from name in ArmPieces.Concat(HeadPieces)
+           from material in new[]
+           {
+               "LaserPowerTXMetal", "LaserPowerRXMetal", "LaserPowerTXMetalB", "LaserPowerRXMetalB", "LaserPowerTXFar", "LaserPowerRXFar", "KitGunmetal", "KitSteel", "PaintedMetalDarker", "PaintedMetalColorable", "LaserPowerPaint", "LaserPowerPaintDark", "LaserPowerLetters", "PaintedMetalGrey", "PaintedMetalYellow", "MetalDull", "BrushedMetal", "Chrome", "Rubber",
+               "EmissiveOff", "LaserPowerCyanLens", "LaserPowerTXGlass", "AtlasDecal_Stickers02", "FracturedMaterial01",
+           }
+           select StringId.Get($"{name}-{material}"),
+    ];
 
     internal static void Declare(Feature feature)
     {
@@ -184,6 +312,32 @@ internal static class OpticalTracking
         feature.Postfix(typeof(PreviewHostComponent), "CollectBlockRenderState", typeof(OpticalTracking),
             nameof(AfterCollectBlockRenderState), args: [typeof(EntityObjectBuilder)]);
         feature.Postfix(typeof(CubeBlockComponent), "Destroy", typeof(OpticalTracking), nameof(AfterBlockDestroy), args: []);
+        // A block in the hand gets its colour from the palette before the preview is loaded, and once more when it starts a new grid.
+        feature.Prefix(typeof(BlockPlacerEntityComponent), "LoadBundleToPreview", typeof(OpticalTracking), nameof(BeforeLoadPreview));
+        feature.Postfix(typeof(BlockPlacerEntityComponent), "ApplyColor", typeof(OpticalTracking), nameof(AfterApplyColor));
+    }
+
+    // The game starts every new block in the first grey of the palette; these blocks start in its white. Any other colour the player picked stays.
+    private static readonly ColorHSV PaletteGrey = new(0, 0, .45f, 1), PaletteWhite = new(0, 0, .85f, 1);
+
+    private static void BeforeLoadPreview(BlockPlacerEntityComponent __instance, BlockPlacerEntityBundle bundle)
+    {
+        if (!__instance.IsPasteMode) StartWhite(bundle.Bundle);      // copies keep their colours
+    }
+
+    private static void AfterApplyColor(EntityBundle bundle) => StartWhite(bundle);
+
+    private static void StartWhite(EntityBundle bundle)
+    {
+        for (int i = bundle.Roots; i < bundle.Builders.Count; i++)
+        {
+            var block = bundle.Builders[i];
+            if (!block.Has<CubeBlockComponent>()) continue;
+            var definition = block.Definition<CubeBlockComponent, CubeBlockDefinition>().Guid;
+            if (definition != TxDefinition && definition != RxDefinition) continue;
+            var cube = block.OB<CubeBlockComponent, CubeBlockObjectBuilder>();
+            if (cube.Color == PaletteGrey) cube.Color = PaletteWhite;
+        }
     }
 
     private static bool _previewFailed;
@@ -206,7 +360,7 @@ internal static class OpticalTracking
                 return;
             }
             var cube = block.OB<CubeBlockComponent, CubeBlockObjectBuilder>();
-            if (__instance.UseBuildStages && cube.BuildProgress < 1f) return;
+            if (__instance.UseBuildStages && !ShowsComplete(block.Definition<CubeBlockComponent, CubeBlockDefinition>(), cube.BuildProgress)) return;
             var pose = MakePose(mount, mount.RestAim);
             foreach (var (asset, transform) in new[] { (mount.Optics, pose.Transform), (mount.Yoke, pose.Yoke) })
             {
@@ -227,8 +381,8 @@ internal static class OpticalTracking
 
     private static void AfterCustomCollider(Entity block, ref IPhysicsCollider? __result)
     {
-        if (__result is null && block.TryGet<CubeBlockComponent>() is { } endpoint)
-            __result = GetCompound(block, endpoint);
+        if (block.TryGet<CubeBlockComponent>() is { } endpoint && GetCompound(block, endpoint) is { } compound)
+            __result = compound;
     }
 
     // The grid builds its sparse collider from block structs created at an inlined call site that bypasses
@@ -240,8 +394,7 @@ internal static class OpticalTracking
         for (var i = 0; i < writable.Length; i++)
         {
             var component = components[indices[i]];
-            if (GetMount(component) is null || BlockPhysicsUtils.TryGetBlockPhysicsColliderProvider(component.Entity)?.CustomCollider is not null ||
-                GetCompound(component.Entity, component) is not { } compound)
+            if (GetCompound(component.Entity, component) is not { } compound)
                 continue;
             var b = writable[i];
             writable[i] = new ISparseGridCollider.Block(b.BlockIndex, b.Position, b.Orientation, compound);
@@ -272,13 +425,14 @@ internal static class OpticalTracking
                 Colliders[endpoint] = collider;
                 Log.Write($"Optical collider registered for {(mount == Tx ? "TX" : "RX")} at {block.Data.GetWorldTransform().Position}: base+yoke+head compound.");
             }
+            if (block.TryGet<BreakableBlockComponent>() is { DefaultCollider: { } pieces } breakable)
+                collider.Break(pieces, [.. breakable.EnumerateDestroyedFractures()], breakable.IsBroken());
             return collider.Compound;
         }
     }
     private static void AfterCurrentCollider(Entity block, ref IPhysicsCollider? __result)
     {
-        if (block.TryGet<CubeBlockComponent>() is { } endpoint && Colliders.TryGetValue(endpoint, out var collider) &&
-            BlockPhysicsUtils.TryGetBlockPhysicsColliderProvider(block)?.CustomCollider is null)
+        if (block.TryGet<CubeBlockComponent>() is { } endpoint && Colliders.TryGetValue(endpoint, out var collider))
             __result = collider.Compound;
     }
 
@@ -287,8 +441,7 @@ internal static class OpticalTracking
         if (__result || hitEntity.TryGet<GridPhysicsComponent>() is not { } grid ||
             grid.TryGetEntityFromSubCollider(hit.SubCollider) is not { } entity ||
             entity.TryGet<CubeBlockComponent>() is not { } endpoint ||
-            !Colliders.TryGetValue(endpoint, out var collider) ||
-            BlockPhysicsUtils.TryGetBlockPhysicsColliderProvider(entity)?.CustomCollider is not null)
+            !Colliders.TryGetValue(endpoint, out var collider))
             return;
         if (grid.TryGetBlockSubColliderKey(hit.SubCollider) is { } localKey)
             __result = collider.IsMovingPart(localKey);
@@ -297,14 +450,17 @@ internal static class OpticalTracking
     private static void AfterIsSubpart(BreakableBlockComponent __instance, SubColliderKey key, ref bool __result)
     {
         if (!__result && __instance.Entity.TryGet<CubeBlockComponent>() is { } endpoint &&
-            Colliders.TryGetValue(endpoint, out var collider))
-            __result = collider.IsMovingPart(key);
+            Colliders.TryGetValue(endpoint, out var collider) && collider.IsMovingPart(key))
+        {
+            __result = true;
+            if (_walking) LogHit("projectile damage", collider.Mount, "outside the block's cells");
+        }
     }
 
     private static void AfterBlockDestroy(CubeBlockComponent __instance)
     {
         if (Colliders.TryRemove(__instance, out var collider))
-            collider.Compound.Dispose();
+            collider.Dispose();
     }
 
     internal static void UpdateClientColliders(Scene scene)
@@ -369,9 +525,21 @@ internal static class OpticalTracking
             }
             else
                 UnpairedSince.Remove(block);
-            poses.Add(new RenderPose(mount, world.Position, pose));
+            // Step does not run while a link waits for something else: the head stands then.
+            // A block that is switched off or without power parks silently.
+            float left = block is { Functional: true, Enabled: true, Supplied: true } && Motions.TryGetValue(block, out var motion) && Environment.TickCount64 - motion.Time < 100 ? motion.Left : 0;
+            poses.Add(new RenderPose(mount, world.Position, pose, WirelessPairing.Id(block), left));
         }
         Volatile.Write(ref _snapshot, new RenderSnapshot(scene, poses));
+    }
+
+    /// <summary>The heads of the published server scene for the drive sounds.</summary>
+    internal static Head[] Heads(Scene clientScene, out Scene? serverScene)
+    {
+        var snapshot = Volatile.Read(ref _snapshot);
+        serverScene = snapshot?.Scene;
+        return snapshot is null || !Hooks.IsOpticsClient(clientScene, snapshot.Scene) ? []
+            : [.. snapshot.Poses.Select(item => new Head(item.Id, item.Mount == Tx, item.Origin, item.Left))];
     }
 
     internal static string? Advance(FunctionalBlockComponent tx, FunctionalBlockComponent rx,
@@ -410,7 +578,7 @@ internal static class OpticalTracking
         var previous = motion?.Aim ?? mount.RestAim;
         long now = Environment.TickCount64;
         // Bound catch-up after a stall. Yaw and elevation both slew at 30 degrees per second.
-        float travel = Math.Clamp(now - (motion?.Time ?? now - 16), 0, 50) * (.030f * Degree);
+        float travel = Math.Clamp(now - (motion?.Time ?? now - 16), 0, 50) * (DegreesPerMs * Degree);
         float yawDelta = MathF.IEEERemainder(desired.Yaw - previous.Yaw, 2 * MathF.PI);
         float nextYaw = MathF.Abs(yawDelta) <= travel ? desired.Yaw
             : MathF.IEEERemainder(previous.Yaw + MathF.CopySign(travel, yawDelta), 2 * MathF.PI);
@@ -426,7 +594,11 @@ internal static class OpticalTracking
             next = previous;
             pose = MakePose(mount, next);
         }
-        Motions.AddOrUpdate(block, new Motion(next, now));
+        float turned = MathF.Max(MathF.Abs(MathF.IEEERemainder(next.Yaw - previous.Yaw, 2 * MathF.PI)), MathF.Abs(next.Elevation - previous.Elevation));
+        float left = travel <= 0 ? motion?.Left ?? 0   // two ticks within one clock step
+            : turned <= travel / 6 ? 0
+            : MathF.Max(0, MathF.Max(MathF.Abs(yawDelta), MathF.Abs(elevationDelta)) - turned) / (1000 * DegreesPerMs * Degree);
+        Motions.AddOrUpdate(block, new Motion(next, now, left));
         if (Colliders.TryGetValue(block, out var collider))
             collider.Move(pose);
         return new(next, pose, obstruction);
@@ -558,6 +730,7 @@ internal static class OpticalTracking
     {
         if (Parts.TryRemove(__instance, out var part))
         {
+            RemoveMarks(part);
             if (part.Model.IsValid) part.Model.Dispose();
             if (part.Yoke.IsValid) part.Yoke.Dispose();
         }
@@ -571,9 +744,23 @@ internal static class OpticalTracking
         {
             var part = entry.Value;
             if (!ReferenceEquals(part.Block.Entity.Scene, scene)) continue;
-            if (part.Renderer.CurrentFullModelHandle != new ResourceHandle<Keen.VRage.Core.Model.ModelAsset>(part.Mount.Base) ||
-                !part.Grid.RenderRootEntity.IsValid)
+            // A damaged block shows its fractured model. While it is complete and still works, the arm and head keep aiming and the
+            // parked copies inside that model stay hidden; under construction and once broken the model shows them itself.
+            var full = part.Renderer.CurrentFullModelHandle;
+            bool aiming = part.Grid.RenderRootEntity.IsValid && ShowsComplete(part.Block.Definition, part.Block.BuildProgress) &&
+                (full == new ResourceHandle<ModelAsset>(part.Mount.Base) || full == new ResourceHandle<ModelAsset>(part.Mount.Fractured)) &&
+                part.Block.Entity.TryGet<BreakableBlockComponent>()?.IsBroken() != true;
+            if (aiming != part.ParkedHidden)
             {
+                part.Renderer.SetMeshPartsVisibility(ParkedParts, !aiming);
+                part.ParkedHidden = aiming;
+            }
+            if (aiming && part.MarksParked) RemoveMarks(part);
+            if (!aiming)
+            {
+                if (part.Light is not null) StatusIndicators.Apply(entry.Key, part.Mount.Models, LightState.Off);
+                part.Light = null;
+                ParkMarks(part);
                 if (part.Model.IsValid) part.Model.Dispose();
                 if (part.Yoke.IsValid) part.Yoke.Dispose();
                 part.Model = default;
@@ -584,31 +771,31 @@ internal static class OpticalTracking
             bool relight = part.Light != light;
             if (relight)
             {
-                StatusIndicators.Apply(entry.Key, part.Mount.Base, light);
+                StatusIndicators.Apply(entry.Key, part.Mount.Models, light);
                 part.Light = light;
             }
             var origin = part.Block.Data.GetWorldTransform().Position;
             // The moving parts are plugin-rendered, so they follow the block's damage state themselves.
+            // The models are swapped in place: impact marks hang on them and would be lost with the entity.
             var damaged = part.Renderer.DamagedRenderModel.IsValid;
-            if (damaged != part.Damaged)
-            {
-                if (part.Model.IsValid) part.Model.Dispose();
-                if (part.Yoke.IsValid) part.Yoke.Dispose();
-                part.Model = default;
-                part.Yoke = default;
-                part.Damaged = damaged;
-            }
+            bool swap = damaged != part.Damaged;
+            if (swap && damaged) LogHit("damaged model shown on", part.Mount, "arm and head");
+            part.Damaged = damaged;
             var pose = FindPose(part.Mount, origin, tracking);
             var gridLocal = part.Block.Data.Get<RelativeTransform>();
             var color = part.Block.Color;
             bool recolor = !Nullable.Equals(color, part.Color);
             UpdateRenderPart(render, part.Grid.RenderRootEntity, damaged ? part.Mount.OpticsDamaged : part.Mount.Optics, gridLocal * pose.Transform,
-                ref part.Model, ref part.Transform, color, recolor, light, relight);
+                ref part.Model, ref part.Transform, color, recolor, light, relight, swap);
             UpdateRenderPart(render, part.Grid.RenderRootEntity, damaged ? part.Mount.YokeDamaged : part.Mount.Yoke, gridLocal * pose.Yoke,
-                ref part.Yoke, ref part.YokeTransform, color, recolor, light, relight);
+                ref part.Yoke, ref part.YokeTransform, color, recolor, light, relight, swap);
             part.Color = color;
         }
     }
+
+    /// <summary>The game shows the complete base model, which has no arm and head, from 100 % down to the least progress at which the block works.</summary>
+    private static bool ShowsComplete(CubeBlockDefinition block, float buildProgress) =>
+        BlockModelComponentDefinition.RemapBlockBuildProgressToModelStageProgress(block, buildProgress) >= 1;
 
     private static Pose FindPose(Mount mount, Vector3D origin, List<RenderPose> tracking)
     {
@@ -622,8 +809,13 @@ internal static class OpticalTracking
 
     private static void UpdateRenderPart(RenderContracts render, RootEntity root, Guid asset,
         RelativeTransform transform, ref ModelEntity model, ref RelativeTransform? last, ColorHSV? color, bool recolor,
-        LightState light, bool relight)
+        LightState light, bool relight, bool swap)
     {
+        if (swap && model.IsValid)
+        {
+            model.UpdateModel(new ResourceHandle(asset));
+            recolor = relight = true;
+        }
         if (!model.IsValid)
         {
             model = render.CreateModelEntity("Laser power mount", new ResourceHandle(asset), transform,

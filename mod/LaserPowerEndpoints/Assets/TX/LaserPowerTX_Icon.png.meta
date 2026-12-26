@@ -9,7 +9,7 @@
     "InternalItems": [
       {
         "$Type": "VRage:Keen.VRage.ContentPipeline.Project.Structure.FileInfoMetaDataItem",
-        "FileHash": "+8gXkq4dbd/gweQy89yPNQ=="
+        "FileHash": "F/4xpQO7JyJms+CCoQMHag=="
       },
       {
         "$Type": "VRage:Keen.VRage.ContentPipeline.Project.Features.AssetProcessing.AssetProcessingMetaDataItem",
@@ -19,7 +19,7 @@
         },
         "ContentFiles": {
           "MainOutput": {
-            "FileHash": "qffOmAfrbezetTrmtYYRgg==",
+            "FileHash": "F/4xpQO7JyJms+CCoQMHag==",
             "FileName": "LaserPowerTX_Icon.png"
           },
           "AdditionalOutputs": []

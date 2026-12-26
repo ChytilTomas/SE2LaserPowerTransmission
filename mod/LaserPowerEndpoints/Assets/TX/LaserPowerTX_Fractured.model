@@ -15,28 +15,24 @@
         "MaterialReference": "cb933a73-bce4-4224-a7d8-c5083935dac8"
       },
       {
-        "MaterialName": "PaintedMetalColorable",
-        "MaterialReference": "be89c5c3-25ce-42e9-93f9-72ba32c3d8a7"
+        "MaterialName": "LaserPowerPaint",
+        "MaterialReference": "720b46ae-f6d9-5826-816d-0854c4944029"
       },
       {
-        "MaterialName": "GratingMetallic",
-        "MaterialReference": "2cc33fe2-00c5-4a64-a648-d1ea7aa8e3ee"
-      },
-      {
-        "MaterialName": "WarningStripes",
-        "MaterialReference": "d59772ba-11c5-42bf-bca7-e9b2393b8f27"
-      },
-      {
-        "MaterialName": "EmissiveOff",
-        "MaterialReference": "d2648963-ef2b-442d-af7b-ee3d79dad677"
-      },
-      {
-        "MaterialName": "Chrome",
-        "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
+        "MaterialName": "LaserPowerTXMetal",
+        "MaterialReference": "e8649d52-9d6f-5e44-b496-6478c03d7af1"
       },
       {
         "MaterialName": "BrushedMetal",
         "MaterialReference": "0c3be477-8bff-4e2c-8a0e-d7d842905ae9"
+      },
+      {
+        "MaterialName": "LaserPowerPaintDark",
+        "MaterialReference": "5493bfb1-4c1d-508e-a69b-3a8db5ada4f9"
+      },
+      {
+        "MaterialName": "EmissiveOff",
+        "MaterialReference": "d2648963-ef2b-442d-af7b-ee3d79dad677"
       },
       {
         "MaterialName": "Rubber",
@@ -47,12 +43,32 @@
         "MaterialReference": "d74fe97a-dbf1-4b0f-8e1b-90f6fa3b1b27"
       },
       {
+        "MaterialName": "AtlasDecal_Stickers02",
+        "MaterialReference": "c3e749ff-35ff-469c-b7ae-84a5a5d829b3"
+      },
+      {
+        "MaterialName": "LaserPowerLetters",
+        "MaterialReference": "bb4a3ef6-8283-500d-91f7-29ae8032af6c"
+      },
+      {
+        "MaterialName": "Chrome",
+        "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
+      },
+      {
         "MaterialName": "LaserPowerCyanLens",
         "MaterialReference": "417793f6-0053-418a-a615-374fc2b698af"
       },
       {
         "MaterialName": "Terminal",
         "MaterialReference": "60363146-c219-42d4-ba67-eceb934647ce"
+      },
+      {
+        "MaterialName": "LaserPowerTXFar",
+        "MaterialReference": "df526447-b20f-50f1-8f4e-a3b5f44c9961"
+      },
+      {
+        "MaterialName": "FracturedMaterial01",
+        "MaterialReference": "0f2772fd-72d6-4ee9-9211-38d1781ba8b9"
       }
     ],
     "MaterialStateOverrides": [],
@@ -62,16 +78,19 @@
         "UsedMaterials": [
           "PaintedMetalGrey",
           "PaintedMetalDarker",
-          "PaintedMetalColorable",
-          "GratingMetallic",
-          "WarningStripes",
-          "EmissiveOff",
-          "Chrome",
+          "LaserPowerPaint",
+          "LaserPowerTXMetal",
           "BrushedMetal",
+          "FracturedMaterial01",
+          "EmissiveOff",
+          "AtlasDecal_Stickers02",
           "Rubber",
+          "LaserPowerPaintDark",
           "PaintedMetalYellow",
-          "LaserPowerCyanLens",
-          "Terminal"
+          "Terminal",
+          "LaserPowerLetters",
+          "Chrome",
+          "LaserPowerCyanLens"
         ],
         "Transformations": {
           "Translation": {
@@ -80,9 +99,9 @@
             "Z": 0.125
           },
           "Rotation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Scale": 1
         }
@@ -92,26 +111,30 @@
         "UsedMaterials": [
           "PaintedMetalGrey",
           "PaintedMetalDarker",
-          "PaintedMetalColorable",
-          "GratingMetallic",
-          "WarningStripes",
-          "EmissiveOff",
-          "Chrome",
+          "LaserPowerPaint",
           "BrushedMetal",
+          "FracturedMaterial01",
+          "EmissiveOff",
+          "AtlasDecal_Stickers02",
           "Rubber",
-          "LaserPowerCyanLens",
-          "Terminal"
+          "LaserPowerPaintDark",
+          "PaintedMetalYellow",
+          "Terminal",
+          "LaserPowerLetters",
+          "Chrome",
+          "LaserPowerTXMetal",
+          "LaserPowerCyanLens"
         ],
         "Transformations": {
           "Translation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Rotation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Scale": 1
         }
@@ -121,21 +144,28 @@
         "UsedMaterials": [
           "PaintedMetalGrey",
           "PaintedMetalDarker",
-          "PaintedMetalColorable",
+          "LaserPowerPaint",
+          "BrushedMetal",
+          "FracturedMaterial01",
+          "EmissiveOff",
+          "Rubber",
+          "LaserPowerPaintDark",
+          "Terminal",
+          "PaintedMetalYellow",
           "Chrome",
-          "LaserPowerCyanLens",
-          "EmissiveOff"
+          "LaserPowerTXMetal",
+          "LaserPowerCyanLens"
         ],
         "Transformations": {
           "Translation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Rotation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Scale": 1
         }
@@ -143,21 +173,21 @@
       {
         "AssetReference": "{G}edd25a71-db60-5c5d-821f-8fc53cab24f0",
         "UsedMaterials": [
-          "PaintedMetalColorable",
+          "LaserPowerTXFar",
           "EmissiveOff",
-          "PaintedMetalGrey",
-          "Terminal"
+          "Terminal",
+          "LaserPowerCyanLens"
         ],
         "Transformations": {
           "Translation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Rotation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Scale": 1
         }
@@ -165,42 +195,128 @@
       {
         "AssetReference": "{G}0dcef61d-2b35-5544-83a6-89b2a4bb1519",
         "UsedMaterials": [
-          "PaintedMetalColorable"
+          "LaserPowerTXFar"
         ],
         "Transformations": {
           "Translation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Rotation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Scale": 1
         }
       }
     ],
     "SnapToGrid": false,
-    "SuggestedModelSize": {
-      "X": 5,
-      "Y": 5,
-      "Z": 5
-    },
+    "SuggestedModelSize": null,
     "CollisionShapesAsset": {
       "AssetReference": "{G}64b2c267-f952-5235-90ee-0a043a3fda90",
       "GroupsByFracture": [
         {
           "FractureId": "Fracture_01",
           "ModelGroups": [
-            "Fracture_01"
+            "Fracture_01",
+            "Fracture_01_Cover",
+            "Fracture_01_Pod"
           ]
         },
         {
           "FractureId": "Fracture_02",
           "ModelGroups": [
-            "Fracture_02"
+            "Fracture_02",
+            "Fracture_02_Cover"
+          ]
+        },
+        {
+          "FractureId": "Fracture_03",
+          "ModelGroups": [
+            "Fracture_03",
+            "Fracture_03_Cover",
+            "Fracture_03_Pod"
+          ]
+        },
+        {
+          "FractureId": "Fracture_04",
+          "ModelGroups": [
+            "Fracture_04",
+            "Fracture_04_Cover",
+            "Fracture_04_Pod"
+          ]
+        },
+        {
+          "FractureId": "Fracture_05",
+          "ModelGroups": [
+            "Fracture_05",
+            "Fracture_05_Cover"
+          ]
+        },
+        {
+          "FractureId": "Fracture_06",
+          "ModelGroups": [
+            "Fracture_06",
+            "Fracture_06_Cover",
+            "Fracture_06_Pod"
+          ]
+        },
+        {
+          "FractureId": "Fracture_07",
+          "ModelGroups": [
+            "Fracture_07",
+            "Fracture_07_Cover",
+            "Fracture_07_Pod"
+          ]
+        },
+        {
+          "FractureId": "Fracture_08",
+          "ModelGroups": [
+            "Fracture_08",
+            "Fracture_08_Cover",
+            "Fracture_08_Pod"
+          ]
+        },
+        {
+          "FractureId": "Fracture_09",
+          "ModelGroups": [
+            "Fracture_09",
+            "Fracture_09_Cover",
+            "Fracture_09_Pod"
+          ]
+        },
+        {
+          "FractureId": "Fracture_10",
+          "ModelGroups": [
+            "Fracture_10",
+            "Fracture_10_Cover",
+            "Fracture_10_Pod"
+          ]
+        },
+        {
+          "FractureId": "Fracture_11_Arm",
+          "ModelGroups": [
+            "Fracture_11_Arm"
+          ]
+        },
+        {
+          "FractureId": "Fracture_12_Arm",
+          "ModelGroups": [
+            "Fracture_12_Arm"
+          ]
+        },
+        {
+          "FractureId": "Fracture_13_Head",
+          "ModelGroups": [
+            "Fracture_13_Head"
+          ]
+        },
+        {
+          "FractureId": "Fracture_14_Head",
+          "ModelGroups": [
+            "Fracture_14_Head"
           ]
         }
       ],

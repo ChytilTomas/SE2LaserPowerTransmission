@@ -23,11 +23,11 @@
             "Index": 0,
             "Value": {
               "Color": {
-                "PackedValue": 4294965992
+                "PackedValue": 4294966514
               },
               "Size": {
-                "X": 0.028,
-                "Y": 0.028
+                "X": 0.0085,
+                "Y": 0.0085
               },
               "ScreenIntensityMultiplierCenter": 4,
               "ScreenIntensityMultiplierEdge": 4,
@@ -65,43 +65,7 @@
             "Kind": "Update",
             "Index": 1,
             "Value": {
-              "Color": {
-                "PackedValue": 4294952990
-              },
-              "Size": {
-                "X": 0.14,
-                "Y": 0.14
-              },
-              "ScreenIntensityMultiplierCenter": 0.6,
-              "ScreenIntensityMultiplierEdge": 0.6,
-              "OcclusionToIntensityCurve": {
-                "_data": {
-                  "$DeltaEncoded": true,
-                  "Keys": [
-                    "24921a31-a56a-40cd-81af-f0ec591f3ab4",
-                    "5b1b30e1-7229-4490-8876-066b71995f16"
-                  ],
-                  "Changed": [
-                    {
-                      "Kind": "Update",
-                      "Index": 0,
-                      "Value": {
-                        "Occlusion": 0.5,
-                        "Intensity": 1
-                      }
-                    },
-                    {
-                      "Kind": "Update",
-                      "Index": 1,
-                      "Value": {
-                        "Occlusion": 0.85,
-                        "Intensity": 0
-                      }
-                    }
-                  ],
-                  "Removed": []
-                }
-              }
+              "Enabled": false
             }
           },
           {

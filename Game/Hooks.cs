@@ -35,6 +35,8 @@ internal static class Hooks
             OpticalTracking.Declare(feature);
             feature.Postfix(typeof(Scene), "Tick", typeof(Hooks), nameof(AfterSceneTick), args: [typeof(bool)]);
         });
+        // A feature of its own: a fault in it must not switch off the link.
+        Feature.Define("Damage and marks on moving parts", OpticalTracking.DeclareHits, electrical);
 #if DIRECTIONAL_POWER
         // The fail-closed watchdog is not a feature: FundedLink.InstallSafety patches it directly after install.
         FundedLink.LinkFeature = electrical;

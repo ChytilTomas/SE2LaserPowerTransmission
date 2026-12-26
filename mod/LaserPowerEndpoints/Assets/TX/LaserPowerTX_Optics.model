@@ -7,6 +7,22 @@
   "$Value": {
     "MaterialAssignments": [
       {
+        "MaterialName": "PaintedMetalDarker",
+        "MaterialReference": "cb933a73-bce4-4224-a7d8-c5083935dac8"
+      },
+      {
+        "MaterialName": "LaserPowerPaint",
+        "MaterialReference": "720b46ae-f6d9-5826-816d-0854c4944029"
+      },
+      {
+        "MaterialName": "LaserPowerTXMetal",
+        "MaterialReference": "e8649d52-9d6f-5e44-b496-6478c03d7af1"
+      },
+      {
+        "MaterialName": "BrushedMetal",
+        "MaterialReference": "0c3be477-8bff-4e2c-8a0e-d7d842905ae9"
+      },
+      {
         "MaterialName": "PaintedMetalGrey",
         "MaterialReference": "9db1117a-b2a1-4fa1-a536-19a35139c3fc"
       },
@@ -15,36 +31,36 @@
         "MaterialReference": "3312f76c-b118-4616-bd95-adfb9b59a996"
       },
       {
-        "MaterialName": "PaintedMetalColorable",
-        "MaterialReference": "be89c5c3-25ce-42e9-93f9-72ba32c3d8a7"
-      },
-      {
-        "MaterialName": "GratingMetallic",
-        "MaterialReference": "2cc33fe2-00c5-4a64-a648-d1ea7aa8e3ee"
-      },
-      {
-        "MaterialName": "PaintedMetalDarker",
-        "MaterialReference": "cb933a73-bce4-4224-a7d8-c5083935dac8"
-      },
-      {
-        "MaterialName": "EmissiveOff",
-        "MaterialReference": "d2648963-ef2b-442d-af7b-ee3d79dad677"
-      },
-      {
-        "MaterialName": "BrushedMetal",
-        "MaterialReference": "0c3be477-8bff-4e2c-8a0e-d7d842905ae9"
-      },
-      {
-        "MaterialName": "LaserPowerCyanLens",
-        "MaterialReference": "417793f6-0053-418a-a615-374fc2b698af"
+        "MaterialName": "LaserPowerPaintDark",
+        "MaterialReference": "5493bfb1-4c1d-508e-a69b-3a8db5ada4f9"
       },
       {
         "MaterialName": "Rubber",
         "MaterialReference": "ea603341-6e46-42f7-afae-ce60b8848ec5"
       },
       {
-        "MaterialName": "PaintedMetalYellow",
-        "MaterialReference": "d74fe97a-dbf1-4b0f-8e1b-90f6fa3b1b27"
+        "MaterialName": "EmissiveOff",
+        "MaterialReference": "d2648963-ef2b-442d-af7b-ee3d79dad677"
+      },
+      {
+        "MaterialName": "LaserPowerTXGlass",
+        "MaterialReference": "b0cf9c77-7eac-5a94-ac17-9d7e380e69ce"
+      },
+      {
+        "MaterialName": "LaserPowerCyanLens",
+        "MaterialReference": "417793f6-0053-418a-a615-374fc2b698af"
+      },
+      {
+        "MaterialName": "AtlasDecal_Stickers02",
+        "MaterialReference": "c3e749ff-35ff-469c-b7ae-84a5a5d829b3"
+      },
+      {
+        "MaterialName": "LaserPowerLetters",
+        "MaterialReference": "bb4a3ef6-8283-500d-91f7-29ae8032af6c"
+      },
+      {
+        "MaterialName": "LaserPowerTXFar",
+        "MaterialReference": "df526447-b20f-50f1-8f4e-a3b5f44c9961"
       }
     ],
     "MaterialStateOverrides": [],
@@ -52,27 +68,30 @@
       {
         "AssetReference": "{G}8bc6f14d-e872-4c62-9e03-11aa855807fb",
         "UsedMaterials": [
+          "PaintedMetalDarker",
+          "LaserPowerPaint",
+          "LaserPowerTXMetal",
+          "BrushedMetal",
           "PaintedMetalGrey",
           "Chrome",
-          "PaintedMetalColorable",
-          "GratingMetallic",
-          "PaintedMetalDarker",
-          "EmissiveOff",
-          "BrushedMetal",
-          "LaserPowerCyanLens",
+          "LaserPowerPaintDark",
           "Rubber",
-          "PaintedMetalYellow"
+          "EmissiveOff",
+          "LaserPowerTXGlass",
+          "LaserPowerCyanLens",
+          "AtlasDecal_Stickers02",
+          "LaserPowerLetters"
         ],
         "Transformations": {
           "Translation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Rotation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Scale": 1
         }
@@ -80,26 +99,30 @@
       {
         "AssetReference": "{G}64e4cbf2-86c9-5873-8542-bc3deb330323",
         "UsedMaterials": [
+          "PaintedMetalDarker",
+          "LaserPowerPaint",
+          "BrushedMetal",
           "PaintedMetalGrey",
           "Chrome",
-          "PaintedMetalColorable",
-          "GratingMetallic",
-          "PaintedMetalDarker",
-          "BrushedMetal",
-          "LaserPowerCyanLens",
+          "LaserPowerPaintDark",
+          "Rubber",
+          "LaserPowerTXMetal",
           "EmissiveOff",
-          "Rubber"
+          "LaserPowerTXGlass",
+          "LaserPowerCyanLens",
+          "AtlasDecal_Stickers02",
+          "LaserPowerLetters"
         ],
         "Transformations": {
           "Translation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Rotation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Scale": 1
         }
@@ -107,23 +130,28 @@
       {
         "AssetReference": "{G}d19d5047-5372-5bd5-856d-b7ecf4d6453a",
         "UsedMaterials": [
+          "PaintedMetalDarker",
+          "LaserPowerPaint",
+          "BrushedMetal",
           "PaintedMetalGrey",
           "Chrome",
-          "PaintedMetalColorable",
-          "PaintedMetalDarker",
-          "LaserPowerCyanLens",
-          "EmissiveOff"
+          "LaserPowerPaintDark",
+          "Rubber",
+          "LaserPowerTXMetal",
+          "EmissiveOff",
+          "LaserPowerTXGlass",
+          "LaserPowerCyanLens"
         ],
         "Transformations": {
           "Translation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Rotation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Scale": 1
         }
@@ -131,18 +159,20 @@
       {
         "AssetReference": "{G}94ea3598-70de-5370-8376-cd5c5665e302",
         "UsedMaterials": [
-          "PaintedMetalColorable"
+          "LaserPowerTXFar",
+          "EmissiveOff",
+          "LaserPowerCyanLens"
         ],
         "Transformations": {
           "Translation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Rotation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Scale": 1
         }
@@ -150,18 +180,18 @@
       {
         "AssetReference": "{G}f09cd124-6d8c-5374-8411-077d2ddbb772",
         "UsedMaterials": [
-          "PaintedMetalColorable"
+          "LaserPowerTXFar"
         ],
         "Transformations": {
           "Translation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Rotation": {
-            "X": 0,
-            "Y": 0,
-            "Z": 0
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
           },
           "Scale": 1
         }

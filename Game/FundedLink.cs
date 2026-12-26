@@ -398,6 +398,10 @@ internal static class FundedLink
         return null;
     }
 
+    /// <summary>Both endpoints got their current demand in the last tick.</summary>
+    internal static bool OperatingSupplied(PowerableBlockComponent tx, PowerableBlockComponent rx) =>
+        Ends.TryGetValue(tx.Entity, out var te) && te.Op.Supplied && Ends.TryGetValue(rx.Entity, out var re) && re.Op.Supplied;
+
     /// <summary>Step every endpoint's operating consumer once per tick. Disabled, damaged and non-Survival blocks consume nothing.</summary>
     private static void Operate(Session server, IEnumerable<PowerableBlockComponent> endpoints, bool paused)
     {

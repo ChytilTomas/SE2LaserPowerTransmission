@@ -2,26 +2,34 @@
   "transmitter": {
     "event": "event:/SFX/Block/ReactorLarge",
     "rangeMetres": 30,
-    "volume": 1.1,
+    "volume": 1.0,
     "lowPitch": 0.85,
     "highPitch": 1.04,
-    "loop": "TX_V4_EMHumWithLaserHint_Loop15s.wav",
-    "powerUp": "TX_V4_EMHumWithLaserHint_PowerUp.wav",
-    "powerDown": "TX_V4_EMHumWithLaserHint_PowerDown.wav"
+    "loop": "TX_Loop.wav",
+    "powerUp": "TX_Start.wav",
+    "powerDown": "TX_Stop.wav",
+    "aimStart": "TX_Aim_Start.wav",
+    "aimLoop": "TX_Aim_Loop.wav",
+    "aimStop": "TX_Aim_Stop.wav",
+    "aimStopSeconds": 0.51
   },
   "receiver": {
     "event": "event:/SFX/Block/ReactorSmall",
     "rangeMetres": 20,
-    "volume": 0.55,
+    "volume": 1.0,
     "lowPitch": 0.94,
     "highPitch": 1.06,
-    "loop": "RX_V4_EMHumWithLaserHint_Loop15s.wav",
-    "powerUp": "RX_V4_EMHumWithLaserHint_PowerUp.wav",
-    "powerDown": "RX_V4_EMHumWithLaserHint_PowerDown.wav"
+    "loop": "RX_Loop.wav",
+    "powerUp": "RX_Start.wav",
+    "powerDown": "RX_Stop.wav",
+    "aimStart": "RX_Aim_Start.wav",
+    "aimLoop": "RX_Aim_Loop.wav",
+    "aimStop": "RX_Aim_Stop.wav",
+    "aimStopSeconds": 0.65
   },
   "smoothingSeconds": 0.18,
   "fadeOutSeconds": 0.07,
-  "collision": "Collision_BlockedCutoff.wav",
-  "collisionVolume": 0.5,
-  "crossfadeSeconds": 1.2
+  "collision": "TX_Blocked.wav",
+  "collisionVolume": 1.0,
+  "crossfadeSeconds": 0.5
 }

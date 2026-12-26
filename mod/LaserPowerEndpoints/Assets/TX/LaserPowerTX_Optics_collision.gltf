@@ -16,12 +16,56 @@
           "collideWithSystems": [
             "System_0"
           ],
-          "box": {
-            "size": [
-              2.73,
-              0.601,
-              2.501
-            ]
+          "sphere": {
+            "radius": 1.13
+          }
+        },
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "cylinder": {
+            "height": 1.5,
+            "radius": 0.67
+          }
+        },
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "cylinder": {
+            "height": 0.35,
+            "radius": 0.64
+          }
+        },
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "cylinder": {
+            "height": 0.16,
+            "radius": 0.38
+          }
+        },
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "cylinder": {
+            "height": 2.89,
+            "radius": 0.47
           }
         },
         {
@@ -33,54 +77,9 @@
           ],
           "box": {
             "size": [
-              2.8,
-              1.051,
-              2.65
-            ]
-          }
-        },
-        {
-          "collisionSystems": [
-            "System_0"
-          ],
-          "collideWithSystems": [
-            "System_0"
-          ],
-          "box": {
-            "size": [
-              2.8,
-              1.1,
-              2.637
-            ]
-          }
-        },
-        {
-          "collisionSystems": [
-            "System_0"
-          ],
-          "collideWithSystems": [
-            "System_0"
-          ],
-          "box": {
-            "size": [
-              2.326,
-              1,
-              2.316
-            ]
-          }
-        },
-        {
-          "collisionSystems": [
-            "System_0"
-          ],
-          "collideWithSystems": [
-            "System_0"
-          ],
-          "box": {
-            "size": [
-              2.24,
-              1.04,
-              2.24
+              0.4,
+              0.715,
+              0.33
             ]
           }
         }
@@ -104,7 +103,8 @@
         1,
         2,
         3,
-        4
+        4,
+        5
       ]
     }
   ],
@@ -122,8 +122,8 @@
       },
       "translation": [
         0,
-        -2.0005,
-        -0.1515
+        0,
+        0
       ]
     },
     {
@@ -139,8 +139,8 @@
       },
       "translation": [
         0,
-        -1.1745,
-        -0.205
+        1.55,
+        0
       ]
     },
     {
@@ -156,8 +156,8 @@
       },
       "translation": [
         0,
-        -0.1,
-        -0.1765
+        -0.975,
+        0
       ]
     },
     {
@@ -173,7 +173,7 @@
       },
       "translation": [
         0,
-        0.95,
+        -1.23,
         0
       ]
     },
@@ -190,8 +190,31 @@
       },
       "translation": [
         0,
-        1.97,
+        0,
         0
+      ],
+      "rotation": [
+        0,
+        0,
+        0.707107,
+        0.707107
+      ]
+    },
+    {
+      "name": "Optics_5",
+      "extensions": {
+        "MSFT_rigid_bodies": {
+          "rigidBody": {
+            "inverseMass": 1
+          },
+          "collider": 5,
+          "physicsMaterial": 0
+        }
+      },
+      "translation": [
+        0,
+        1.3775,
+        -0.825
       ]
     }
   ]

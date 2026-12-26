@@ -10,7 +10,7 @@
     "InternalItems": [
       {
         "$Type": "VRage:Keen.VRage.ContentPipeline.Project.Structure.FileInfoMetaDataItem",
-        "FileHash": "RuahY8G7GsNXJF6oDMyKIw=="
+        "FileHash": "voxcYxQjr+krvwM+tkhWrQ=="
       },
       {
         "$Type": "VRage:Keen.VRage.ContentPipeline.Project.Features.AssetProcessing.AssetProcessingMetaDataItem",
@@ -20,7 +20,7 @@
         },
         "ContentFiles": {
           "MainOutput": {
-            "FileHash": "CKOzSKEx9kY1REIv++rf1g==",
+            "FileHash": "voxcYxQjr+krvwM+tkhWrQ==",
             "FileName": "LaserPowerRX.vrm"
           },
           "AdditionalOutputs": []

@@ -16,14 +16,18 @@ namespace SE2LaserPowerTransmission.Game;
 internal static class LinkAudio
 {
     private sealed record Endpoint(string Event, float RangeMetres, float Volume, float LowPitch, float HighPitch,
-        string? Loop = null, string? PowerUp = null, string? PowerDown = null);
+        string? Loop = null, string? PowerUp = null, string? PowerDown = null,
+        string? AimStart = null, string? AimLoop = null, string? AimStop = null, float AimStopSeconds = 0.5f);
     private sealed record Settings(Endpoint Transmitter, Endpoint Receiver, float SmoothingSeconds, float FadeOutSeconds,
         string? Collision = null, float CollisionVolume = 0.5f, float CrossfadeSeconds = 1.2f);
     private const double PowerUpWindowSeconds = 0.3;
-    private const float StopFadeSeconds = 0.25f;
+    private const float StopFadeSeconds = 0.22f;
+    private const float CutFadeSeconds = 0.05f;   // obstruction: the safety chain opens at once
+    private const float AimJoinSeconds = 0.15f;
     private static readonly object Gate = new();
 #if WIRELESS_LINK
     private static readonly Dictionary<Guid, (Voice Transmitter, Voice Receiver)> Voices = new();
+    private static readonly Dictionary<Guid, AimVoice> AimVoices = new();
 #else
     private static readonly Voice Transmitter = new();
     private static readonly Voice Receiver = new();
@@ -100,8 +104,9 @@ internal static class LinkAudio
                         continue;
                     if (Voices.TryGetValue(stop.Id, out var stopped))
                     {
-                        stopped.Transmitter.Stopped(manager, settings.Transmitter, stop.Cancel);
-                        stopped.Receiver.Stopped(manager, settings.Receiver, stop.Cancel);
+                        // The blocked sound already contains the run-down of the transmitter.
+                        stopped.Transmitter.Stopped(manager, settings.Transmitter, stop.Cancel || stop.Obstruction, stop.Obstruction);
+                        stopped.Receiver.Stopped(manager, settings.Receiver, stop.Cancel, stop.Obstruction);
                     }
                     if (stop.Obstruction)
                         PlayOneShot(manager, settings.Collision, settings.CollisionVolume, settings.Transmitter.RangeMetres, stop.Start);
@@ -148,6 +153,7 @@ internal static class LinkAudio
                         Voices.Remove(id);
                     }
                 }
+                UpdateHeads(__instance, manager, settings, elapsed);
 #else
                 var link = LaserBeam.Current;
                 if (link is null || !Hooks.IsBeamClient(__instance, link.ServerScene))
@@ -168,6 +174,37 @@ internal static class LinkAudio
             }
         }
     }
+
+#if WIRELESS_LINK
+    private static void UpdateHeads(Scene scene, IAudioManager manager, Settings settings, float elapsed)
+    {
+        var heads = OpticalTracking.Heads(scene, out var server);
+        bool paused = server is not null && !Hooks.IsBeamClient(scene, server);
+        foreach (var voice in AimVoices.Values)
+            voice.Pause(paused);
+        if (paused)
+            return;
+        foreach (var head in heads)
+        {
+            if (!AimVoices.TryGetValue(head.Id, out var voice))
+            {
+                if (head.Left <= 0f)
+                    continue;
+                AimVoices.Add(head.Id, voice = new AimVoice());
+            }
+            voice.Update(manager, head.Transmitter ? settings.Transmitter : settings.Receiver, head.Position, head.Left, elapsed);
+        }
+        foreach (var (id, voice) in AimVoices)
+        {
+            // A block that is gone takes its drive sound with it.
+            if (voice.IsQuiet || !heads.Any(head => head.Id == id))
+            {
+                voice.Reset();
+                AimVoices.Remove(id);
+            }
+        }
+    }
+#endif
 
     private static bool TryCore(IAudioManager manager, out FMOD.System core)
     {
@@ -211,9 +248,7 @@ internal static class LinkAudio
     {
         if (!TryCore(manager, out var core) || !TryLoad(core, file, false, out var sound))
             return;
-        double distance = manager.GetDistanceToListener(new WorldTransform(position));
-        float proximity = Math.Clamp(1f - (float)(distance / range), 0f, 1f);
-        float gain = volume * proximity * proximity;
+        float gain = volume * Proximity(manager, position, range);
         if (gain <= 0.001f)
             return;
         if (core.playSound(sound, default, true, out var channel) != RESULT.OK)
@@ -237,6 +272,9 @@ internal static class LinkAudio
             voices.Receiver.Reset();
         }
         Voices.Clear();
+        foreach (var voice in AimVoices.Values)
+            voice.Reset();
+        AimVoices.Clear();
         Sounds.Clear();
         _audioManager = null;
 #else
@@ -246,6 +284,85 @@ internal static class LinkAudio
         _scene = null;
         _lastTick = 0;
     }
+
+    private static float Proximity(IAudioManager manager, Vector3D position, float range)
+    {
+        double distance = manager.GetDistanceToListener(new WorldTransform(position));
+        float proximity = Math.Clamp(1f - (float)(distance / range), 0f, 1f);
+        return proximity * proximity;
+    }
+
+#if WIRELESS_LINK
+    // Drive of one turning head: brake opens and motor runs up, loop while it turns, run-down with the brake closing on arrival.
+    private sealed class AimVoice
+    {
+        private readonly AimCue _cue = new();
+        private Channel _start, _loop, _stop;
+        private float _startLength, _age, _stopAge = float.PositiveInfinity, _stopLength;
+
+        public bool IsQuiet => _cue.AtRest && _stopAge >= _stopLength;
+
+        public void Update(IAudioManager manager, Endpoint config, Vector3D position, float left, float elapsed)
+        {
+            _age += elapsed;
+            _stopAge += elapsed;
+            switch (_cue.Update(left, elapsed, config.AimStopSeconds))
+            {
+                case AimCue.Cue.Begin:
+                    _start.stop();
+                    _loop.stop();
+                    _start = Play(manager, config.AimStart, false, out _startLength);
+                    _loop = Play(manager, config.AimLoop, true, out _);
+                    _age = 0f;
+                    break;
+                case AimCue.Cue.End:
+                    _stop.stop();
+                    _stop = Play(manager, config.AimStop, false, out _stopLength);
+                    _stopAge = 0f;
+                    break;
+            }
+            // Equal-power joins, the same as on the page where the sounds were chosen.
+            float gain = config.Volume * Proximity(manager, position, config.RangeMetres);
+            float run = Math.Clamp((_age - _startLength) / AimJoinSeconds + 1f, 0f, 1f) * MathF.PI * 0.5f;
+            float end = _cue.Moving ? 0f : Math.Clamp(_stopAge / AimJoinSeconds, 0f, 1f) * MathF.PI * 0.5f;
+            _start.setVolume(gain * MathF.Cos(run) * MathF.Cos(end));
+            _loop.setVolume(gain * MathF.Sin(run) * MathF.Cos(end));
+            _stop.setVolume(gain * (_cue.Moving ? 1f : MathF.Sin(end)));
+            if (!_cue.Moving && _stopAge >= AimJoinSeconds)
+            {
+                _start.stop();
+                _loop.stop();
+            }
+        }
+
+        private static Channel Play(IAudioManager manager, string? file, bool loop, out float seconds)
+        {
+            seconds = 0f;
+            if (!TryCore(manager, out var core) || !TryLoad(core, file, loop, out var sound) ||
+                core.playSound(sound, default, true, out var channel) != RESULT.OK)
+                return default;
+            sound.getLength(out uint ms, TIMEUNIT.MS);
+            seconds = ms / 1000f;
+            channel.setVolume(0f);
+            channel.setPaused(false);
+            return channel;
+        }
+
+        public void Pause(bool paused)
+        {
+            _start.setPaused(paused);
+            _loop.setPaused(paused);
+            _stop.setPaused(paused);
+        }
+
+        public void Reset()
+        {
+            _start.stop();
+            _loop.stop();
+            _stop.stop();
+        }
+    }
+#endif
 
     private sealed class Voice
     {
@@ -265,7 +382,7 @@ internal static class LinkAudio
         private float _upLength;
         private bool _crossfade;
         private Channel _down;
-        private float _stopAge;
+        private float _stopAge, _stopFade = StopFadeSeconds;
         private float _loopMix = 1f, _upMix;
 
         public bool IsQuiet => _voice is null && !_custom;
@@ -282,9 +399,7 @@ internal static class LinkAudio
             float gain = 0f;
             if (power > 0f && config.Volume > 0f)
             {
-                double distance = manager.GetDistanceToListener(new WorldTransform(position));
-                float proximity = Math.Clamp(1f - (float)(distance / config.RangeMetres), 0f, 1f);
-                gain = config.Volume * power * proximity * proximity;
+                gain = config.Volume * power * Proximity(manager, position, config.RangeMetres);
             }
 
             if (_voice is null && !_custom && gain > 0.0001f)
@@ -371,15 +486,13 @@ internal static class LinkAudio
             _age += elapsed;
             if (_stopping)
             {
-                // Hum transitions into the power-down: equal-power fade out of loop/power-up, in of the down sample.
+                // The stop sample begins at the level of the running machine and opens with the switchgear, so only the loop fades.
                 _stopAge += elapsed;
-                float y = Math.Clamp(_stopAge / StopFadeSeconds, 0f, 1f);
-                float fadeOut = MathF.Cos(y * MathF.PI * 0.5f);
+                float y = Math.Clamp(_stopAge / _stopFade, 0f, 1f);
+                float fadeOut = 1f - y;
                 _channel.setVolume(_volume * _loopMix * fadeOut);
                 if (_upMix > 0f)
                     _upChannel.setVolume(_volume * _upMix * fadeOut);
-                if (_down.hasHandle())
-                    _down.setVolume(_lastGain * MathF.Sin(y * MathF.PI * 0.5f));
                 if (y >= 1f)
                     Release();
                 return;
@@ -410,18 +523,19 @@ internal static class LinkAudio
                 _upChannel.setVolume(_volume * _upMix);
         }
 
-        // Transmission stopped: obstruction/disable/unpair plays one power-down; a cancelled startup just fades out.
-        public void Stopped(IAudioManager manager, Endpoint config, bool cancelled)
+        // Transmission stopped: obstruction/disable/unpair plays one power-down; a silent stop (cancelled startup) just fades out.
+        public void Stopped(IAudioManager manager, Endpoint config, bool silent, bool cut)
         {
             if (!_custom || _stopping)
                 return;
             _stopping = true;
             _stopAge = 0f;
-            if (!cancelled && _lastGain > 0.001f && TryCore(manager, out var core) &&
+            _stopFade = cut ? CutFadeSeconds : StopFadeSeconds;
+            if (!silent && _lastGain > 0.001f && TryCore(manager, out var core) &&
                 TryLoad(core, config.PowerDown, false, out var sound) &&
                 core.playSound(sound, default, true, out _down) == RESULT.OK)
             {
-                _down.setVolume(0f);
+                _down.setVolume(_lastGain);
                 _down.setPaused(false);
             }
         }

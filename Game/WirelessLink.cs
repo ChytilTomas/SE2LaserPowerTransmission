@@ -42,7 +42,9 @@ internal sealed class WirelessLink(Guid id)
     // Startup runs from validated alignment and LOS to activation, timed to the power-up audio peak.
     private const double StartupSeconds = LaserBeam.StartupSeconds;
     private long _startingAt;
-    private long _confirmFrom;   // restored link: beam and audio wait until the power has held past the shutdown hold
+    // Restored link: beam and audio wait for the supply, at most until the power has held past the shutdown hold (1.6 s).
+    private const int ConfirmTicks = 96;
+    private int _confirm;
 #if DIRECTIONAL_POWER
     // A pair that was not made by the player in this session comes from the save: it resumes silently and without start holds.
     // Disconnect() clears _resume on every wait, so this separate flag lasts until the first activation.
@@ -90,9 +92,12 @@ internal sealed class WirelessLink(Guid id)
 #endif
     }
 
+    // The game multiplies a recipe by block mass / recipe mass. The mass of one item keeps the amounts of both recipes as written.
+    private static readonly Guid RxRecipe = new("cc05e15b-91a9-4ad0-801d-affb89d46937"), TxRecipe = new("e1fb6d9d-231a-5315-8881-864dc5b631d1");
+
     private static void BeforeRecipeAmounts(CubeBlockDefinition __instance, ref float mass)
     {
-        if (__instance.Recipe.Guid == new Guid("cc05e15b-91a9-4ad0-801d-affb89d46937"))
+        if (__instance.Recipe.Guid == RxRecipe || __instance.Recipe.Guid == TxRecipe)
             mass = (float)__instance.Recipe.CriticalItems.AsReadOnlySpan()[0].Item.MassPerUnit;
     }
 
@@ -123,7 +128,7 @@ internal sealed class WirelessLink(Guid id)
         }
 
         if (!paused)
-            LaserBeam.NoteRunning(Guid.Empty);   // marks world run start, so only the first seconds count as 'loaded'
+            LaserBeam.NoteTick();   // only the first seconds of play count as 'loaded'
         Endpoints.Clear();
         Duplicates.Clear();
         foreach (var entity in server.GetEntitiesOfType<ConveyorComponent>())
@@ -268,7 +273,7 @@ internal sealed class WirelessLink(Guid id)
             {
                 LogObstruction(server, txGrid, rxGrid, start, end, hit);
                 if (hit.Position != start)
-                    LaserBeam.Publish(id, server.Scene, start, hit.Position, 0m, 0m, isObstruction: true);
+                    LaserBeam.Publish(id, server.Scene, start, hit.Position, 0m, 0m, isObstruction: true, hit.Normal);
                 else
                     LaserBeam.Hide(id);
             }
@@ -282,7 +287,7 @@ internal sealed class WirelessLink(Guid id)
 
         _loggedObstruction = null;
         _obstruction = "Clear";
-        LaserBeam.ClearObstruction(id);   // the red diagnostic beam ends the moment LOS is restored
+        LaserBeam.ClearObstruction(id);   // the amber guide ends the moment LOS is restored
         if (trackingWait is not null) { Wait(trackingWait); return; }
 #if DIRECTIONAL_POWER
         // Both endpoints need their local operating power before the link starts, and again after a shutdown.
@@ -352,7 +357,7 @@ internal sealed class WirelessLink(Guid id)
             if (_restored)
             {
                 LaserBeam.MarkRestored(id);
-                _confirmFrom = System.Diagnostics.Stopwatch.GetTimestamp();
+                _confirm = ConfirmTicks;
             }
             _restored = false;
 #if DIRECTIONAL_POWER
@@ -377,12 +382,16 @@ internal sealed class WirelessLink(Guid id)
         }
         // These effects indicate connectivity. The shared distributor does not expose per-edge watts.
         _status = "Connected";
-        if (_confirmFrom != 0)
+        if (_confirm > 0)
         {
-            // Resumed from a save: show the beam only once the link has really kept its power (no blip of loop sound).
-            if (System.Diagnostics.Stopwatch.GetElapsedTime(_confirmFrom).TotalSeconds < 1.6)
+            // Resumed from a save: running again as soon as both endpoints get their active power (no blip of loop sound without it).
+            bool supplied = false;
+#if DIRECTIONAL_POWER
+            supplied = _confirm < ConfirmTicks - Electrical.OperatingPower.SettleTicks && FundedLink.OperatingSupplied(tx, rx);
+#endif
+            if (--_confirm > 0 && !supplied)
                 return;
-            _confirmFrom = 0;
+            _confirm = 0;
         }
         LaserBeam.Publish(id, server.Scene, start, end, 1m, 1m);
     }
@@ -607,7 +616,7 @@ internal sealed class WirelessLink(Guid id)
     {
         if (reason != "simulation paused")
             _resume = false;
-        _confirmFrom = 0;
+        _confirm = 0;
         if (_startingAt != 0)
         {
             _startingAt = 0;

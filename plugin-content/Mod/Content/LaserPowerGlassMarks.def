@@ -1,0 +1,24 @@
+{
+  "$Bundles": {
+    "Game2": "4.0.0.3111",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "4.0.0.3111"
+  },
+  "$Type": "Game2:Keen.Game2.Client.GameSystems.Decals.BlockMaterialGroupDefinitionObjectBuilder",
+  "$Value": {
+    "Materials": {
+      "$DeltaEncoded": true,
+      "Keys": [
+        "662c2fa7-0a45-5a88-a3bd-902dc51185e9"
+      ],
+      "Changed": [
+        {
+          "Kind": "Insert",
+          "Index": 0,
+          "Value": "b0cf9c77-7eac-5a94-ac17-9d7e380e69ce"
+        }
+      ],
+      "Removed": []
+    }
+  }
+}

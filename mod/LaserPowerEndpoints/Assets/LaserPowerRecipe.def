@@ -12,7 +12,7 @@
         "Key": "873230ac-7b90-5ebd-840a-a14415a7cb42",
         "Value": {
           "Item": "471510bf-8796-4252-b2c4-536782f91fd6",
-          "Amount": 5
+          "Amount": 8
         }
       },
       {
@@ -40,7 +40,14 @@
         "Key": "dab5ef90-55aa-5374-87b2-0562dbafabe7",
         "Value": {
           "Item": "d92a5083-ff39-4fd9-a876-fef754d08c13",
-          "Amount": 3
+          "Amount": 12
+        }
+      },
+      {
+        "Key": "c83bc3d1-78c4-5111-bb69-b4e52f6a1c4c",
+        "Value": {
+          "Item": "8d847ff1-7dae-473e-8234-83170492af3f",
+          "Amount": 1
         }
       }
     ],
@@ -49,7 +56,7 @@
         "Key": "6a07ad33-7f53-5a33-8957-51cf1130c198",
         "Value": {
           "Item": "471510bf-8796-4252-b2c4-536782f91fd6",
-          "Amount": 4
+          "Amount": 6
         }
       }
     ]

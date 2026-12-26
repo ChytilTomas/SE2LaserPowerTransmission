@@ -15,7 +15,8 @@ namespace SE2LaserPowerTransmission.Game;
 // Endpoint glow: one native point light with the mod's lens flare (TX: LaserPowerBeamFlare, RX: LaserPowerRxFlare, both
 // Veronica-made copies of vanilla SmallFlareDefinitionBlue) on the beam axis just in front of the optical anchor the
 // beam core starts and ends at (TX lens centre, RX collector optic centre). The TX light charges with the power-up audio, flashes on ignition and settles;
-// the RX light only shines while the beam lands. Both fade briefly after the beam is cut.
+// the RX light only shines while the beam lands. Both fade after the beam is cut. The phase kept here drives the beam too
+// (LaserBeam.Precision.cs).
 internal static partial class LaserBeam
 {
     private sealed class Glow
@@ -23,10 +24,13 @@ internal static partial class LaserBeam
         internal RootEntity TxRoot, RxRoot;
         internal PointLightEntity TxLight, RxLight;
         internal Vector3D TxPos, RxPos;
-        internal float Tx, Rx, TxSent = -1, RxSent = -1, FadeTx, FadeRx, Boost = 1;
+        internal float Tx, Rx, TxSent = -1, RxSent = -1, FadeTx, FadeRx;
         internal FlareDefinition? TxFlareSent, RxFlareSent;
         internal long Frame, Ignited, FadeStart;
         internal bool Active;
+        internal Scene? Scene;
+        internal Vector3D Start, End;
+        internal Phase Phase;   // what DrawPrecision shows; the lights and the beam share one time line
     }
 
     private static readonly Dictionary<Guid, Glow> Glows = new();
@@ -43,7 +47,8 @@ internal static partial class LaserBeam
     private static long _frame;
 
     // beam.json txLight/rxLight: native ion thruster light 6-60, welder 40, interior light 60.
-    private const float ChargeLevel = 0.9f, SteadyLevel = 0.55f, FlashSeconds = 0.35f, ResidualSeconds = 0.35f;
+    private const float ChargeLevel = 0.8f, SteadyLevel = 0.7f, FlashSeconds = 0.35f, ResidualSeconds = 0.4f;
+    private const float RxResidualSeconds = 0.35f;
     private static readonly ColorLinear TxColor = new(0.55f, 0.9f, 1f);
     private static readonly ColorLinear RxColor = new(0.12f, 0.65f, 1f);
 
@@ -60,7 +65,7 @@ internal static partial class LaserBeam
             {
                 if (link.IsObstruction || !IsVisible(id) || !Hooks.IsBeamClient(clientScene, link.ServerScene))
                     continue;
-                var g = Touch(id, frame, link.Start, link.End);
+                var g = Touch(id, frame, link.ServerScene, link.Start, link.End);
                 if (!g.Active)
                 {
                     g.Active = true;
@@ -71,18 +76,19 @@ internal static partial class LaserBeam
                 float flash = t < FlashSeconds ? Square(1 - t / FlashSeconds) : 0;
                 g.Tx = SteadyLevel + (1 - SteadyLevel) * flash;
                 g.Rx = t < 0.12f ? t / 0.12f : 1;
-                g.Boost = 1 + 0.4f * flash;
+                g.Phase = new Phase(BeamMode.On, Age: t, Flash: flash, Tx: g.Tx);
             }
             foreach (var (id, pending) in Pending)
             {
                 if (!Hooks.IsBeamClient(clientScene, pending.ServerScene) || IsVisible(id))
                     continue;
-                var g = Touch(id, frame, pending.Start, pending.End);
+                var g = Touch(id, frame, pending.ServerScene, pending.Start, pending.End);
                 g.Active = false;
                 float x = Math.Clamp((float)(PendingAge(pending) / StartupSeconds), 0, 1);
-                g.Tx = ChargeLevel * x * x * (3 - 2 * x);
+                // The charge builds up and dips right before the beam fires.
+                g.Tx = ChargeLevel * Ease(x) * (1 - 0.55f * Ease((x - 0.93f) / 0.07f));
                 g.Rx = 0;
-                g.Boost = 1;
+                g.Phase = new Phase(BeamMode.Charge, x, Tx: g.Tx);
             }
             foreach (var (id, g) in Glows)
             {
@@ -90,7 +96,10 @@ internal static partial class LaserBeam
                 {
                     if (g.FadeStart == 0)
                         (g.FadeStart, g.FadeTx, g.FadeRx, g.Active) = (now, g.Tx, g.Rx, false);
-                    float f = (float)Stopwatch.GetElapsedTime(g.FadeStart, now).TotalSeconds / ResidualSeconds;
+                    float cut = (float)Stopwatch.GetElapsedTime(g.FadeStart, now).TotalSeconds, f = cut / ResidualSeconds;
+                    // A switched-off beam closes; a blocked one is gone at once, because it would shine through the obstacle.
+                    bool blocked = Links.TryGetValue(id, out var link) && link.IsObstruction;
+                    g.Phase = !blocked && g.Phase.Mode is (BeamMode.On or BeamMode.Stop) ? new Phase(BeamMode.Stop, Cut: cut) : default;
                     if (f >= 1)
                     {
                         Dispose(g);
@@ -98,7 +107,7 @@ internal static partial class LaserBeam
                         continue;
                     }
                     g.Tx = g.FadeTx * Square(1 - f);
-                    g.Rx = g.FadeRx * Square(1 - f);
+                    g.Rx = g.FadeRx * Square(1 - Math.Min(1, f * ResidualSeconds / RxResidualSeconds));
                 }
                 Apply(render, ref g.TxRoot, ref g.TxLight, ref g.TxSent, ref g.TxFlareSent, g.TxPos, g.Tx, TxColor * style.TxLight, _txFlare);
                 Apply(render, ref g.RxRoot, ref g.RxLight, ref g.RxSent, ref g.RxFlareSent, g.RxPos, g.Rx, RxColor * style.RxLight, _rxFlare);
@@ -111,7 +120,13 @@ internal static partial class LaserBeam
 
     private static float Square(float x) => x * x;
 
-    private static Glow Touch(Guid id, long frame, Vector3D start, Vector3D end)
+    private static float Ease(float x)
+    {
+        x = Math.Clamp(x, 0, 1);
+        return x * x * (3 - 2 * x);
+    }
+
+    private static Glow Touch(Guid id, long frame, Scene scene, Vector3D start, Vector3D end)
     {
         if (!Glows.TryGetValue(id, out var g))
             Glows[id] = g = new Glow();
@@ -123,15 +138,10 @@ internal static partial class LaserBeam
         double tx = Math.Min(style.TxOffset, length * 0.25), rx = Math.Min(style.RxOffset, length * 0.25);
         g.TxPos = start + direction * tx;
         g.RxPos = end - direction * rx;
+        (g.Scene, g.Start, g.End) = (scene, start, end);
         g.Frame = frame;
         g.FadeStart = 0;
         return g;
-    }
-
-    private static float IgnitionBoost(Guid id)
-    {
-        lock (Glows)
-            return Glows.TryGetValue(id, out var g) ? g.Boost : 1;
     }
 
     private static void Apply(RenderContracts render, ref RootEntity root, ref PointLightEntity light, ref float sent,

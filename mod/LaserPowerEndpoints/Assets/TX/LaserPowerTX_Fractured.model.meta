@@ -10,7 +10,7 @@
     "InternalItems": [
       {
         "$Type": "VRage:Keen.VRage.ContentPipeline.Project.Structure.FileInfoMetaDataItem",
-        "FileHash": "c33eHdJcF/UDTnIlAu6daQ=="
+        "FileHash": "B7e7p9KOK8PC2gyXOSSC4A=="
       },
       {
         "$Type": "VRage:Keen.VRage.ContentPipeline.Project.Features.AssetProcessing.AssetProcessingMetaDataItem",
@@ -20,7 +20,7 @@
         },
         "ContentFiles": {
           "MainOutput": {
-            "FileHash": "O1rn1k7BMsHMml3Rox7FUA==",
+            "FileHash": "2mSVKhh7g3v+PCIASjBezQ==",
             "FileName": "LaserPowerTX_Fractured.vrm"
           },
           "AdditionalOutputs": []

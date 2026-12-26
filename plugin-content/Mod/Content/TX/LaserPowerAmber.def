@@ -1,8 +1,8 @@
 {
   "$Bundles": {
-    "Game2": "4.1.1.90",
+    "Game2": "4.1.1.97",
     "System.Runtime": "1.0.0.0",
-    "VRage": "4.1.1.90"
+    "VRage": "4.1.1.97"
   },
   "$Type": "VRage:Keen.VRage.Core.Render.Materials.Templates.PBREmissiveMaterialDefinitionObjectBuilder",
   "$Value": {

@@ -12,10 +12,22 @@
       "Removed": [],
       "Added": [
         {
-          "Id": "Fracture_01"
+          "Id": "Fracture_09"
         },
         {
-          "Id": "Fracture_02"
+          "Id": "Fracture_10"
+        },
+        {
+          "Id": "Fracture_11_Arm"
+        },
+        {
+          "Id": "Fracture_12_Arm"
+        },
+        {
+          "Id": "Fracture_13_Head"
+        },
+        {
+          "Id": "Fracture_14_Head"
         }
       ]
     }

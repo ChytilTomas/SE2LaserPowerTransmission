@@ -1,0 +1,362 @@
+{
+ "name": "RX",
+ "definition": "../LaserPowerEndpoints/Assets/RX/LaserPowerRX_BlockModelDefinition.partialdef",
+ "models": [
+  {
+   "model": "../LaserPowerEndpoints/Assets/RX/LaserPowerRX.model",
+   "collision": "../LaserPowerEndpoints/Assets/RX/LaserPowerRX_collision.gltf"
+  },
+  {
+   "model": "../LaserPowerEndpoints/Assets/RX/LaserPowerRX_Yoke.model",
+   "parent": 0,
+   "at": [
+    0,
+    0,
+    3.95
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "range": [
+    0,
+    330,
+    30
+   ],
+   "collision": "../LaserPowerEndpoints/Assets/RX/LaserPowerRX_Yoke_collision.gltf",
+   "pieces": "_Arm$"
+  },
+  {
+   "model": "../LaserPowerEndpoints/Assets/RX/LaserPowerRX_Optics.model",
+   "parent": 1,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "range": [
+    -104.5,
+    15.5,
+    10
+   ],
+   "rest": 0,
+   "collision": "../LaserPowerEndpoints/Assets/RX/LaserPowerRX_Optics_collision.gltf",
+   "pieces": "_Head$"
+  }
+ ],
+ "moved_by_code": true,
+ "accept": [
+  {
+   "check": "surface",
+   "at": [
+    -0.826,
+    -0.42,
+    4.151
+   ],
+   "r": 0.15,
+   "why": "Open gap between the gold mirror panels: the dark carrier behind them shows, as on a real segmented dish. Nothing bright or empty is visible."
+  },
+  {
+   "check": "surface",
+   "at": [
+    -0.392,
+    -0.888,
+    4.214
+   ],
+   "r": 0.15,
+   "why": "Open gap between the gold mirror panels: the dark carrier behind them shows, as on a real segmented dish. Nothing bright or empty is visible."
+  },
+  {
+   "check": "surface",
+   "at": [
+    0.344,
+    0.875,
+    3.717
+   ],
+   "r": 0.15,
+   "why": "Open gap between the gold mirror panels: the dark carrier behind them shows, as on a real segmented dish. Nothing bright or empty is visible."
+  },
+  {
+   "check": "surface",
+   "at": [
+    -1.116,
+    -0.135,
+    4.039
+   ],
+   "r": 0.15,
+   "why": "Open gap between the gold mirror panels: the dark carrier behind them shows, as on a real segmented dish. Nothing bright or empty is visible."
+  },
+  {
+   "check": "surface",
+   "at": [
+    -0.407,
+    0.936,
+    3.719
+   ],
+   "r": 0.15,
+   "why": "Open gap between the gold mirror panels: the dark carrier behind them shows, as on a real segmented dish. Nothing bright or empty is visible."
+  },
+  {
+   "check": "surface",
+   "at": [
+    -0.563,
+    -0.76,
+    4.17
+   ],
+   "r": 0.15,
+   "why": "Open gap between the gold mirror panels: the dark carrier behind them shows, as on a real segmented dish. Nothing bright or empty is visible."
+  },
+  {
+   "check": "surface",
+   "at": [
+    0.909,
+    2.112,
+    -1.25
+   ],
+   "r": 0.2,
+   "why": "Narrow gap round the mount plate on the underside; it lies on the grid when built and the gap is dark."
+  },
+  {
+   "check": "floating",
+   "at": [
+    -1.849,
+    -0.611,
+    4.581
+   ],
+   "r": 0.12,
+   "why": "Gold mirror panel on its carrier: 4 mm of air behind the panel edge, covered by the panel itself and not visible from any side."
+  },
+  {
+   "check": "floating",
+   "at": [
+    0.587,
+    -1.034,
+    4.266
+   ],
+   "r": 0.12,
+   "why": "Gold mirror panel on its carrier: 4 mm of air behind the panel edge, covered by the panel itself and not visible from any side."
+  },
+  {
+   "check": "motion",
+   "at": [
+    2.379,
+    0.093,
+    3.721
+   ],
+   "r": 0.2,
+   "why": "Shaft of the collector turning in its own bore in the arm, 25 cm from the axis; nothing collides outside."
+  },
+  {
+   "check": "seams",
+   "at": [
+    -1.372,
+    0.415,
+    -0.04
+   ],
+   "r": 0.1,
+   "why": "Opened at this place in grey and yellow: no line visible. The two sides differ only in baked shadow of a few levels where two texture pieces meet."
+  },
+  {
+   "check": "seams",
+   "at": [
+    -1.372,
+    -0.498,
+    -0.726
+   ],
+   "r": 0.1,
+   "why": "Opened at this place in grey and yellow: no line visible. The two sides differ only in baked shadow of a few levels where two texture pieces meet."
+  },
+  {
+   "check": "seams",
+   "at": [
+    0.482,
+    -0.785,
+    4.244
+   ],
+   "r": 0.1,
+   "why": "Opened at this place in grey and yellow: no line visible. The two sides differ only in baked shadow of a few levels where two texture pieces meet."
+  },
+  {
+   "check": "seams",
+   "at": [
+    0.682,
+    0.677,
+    3.84
+   ],
+   "r": 0.1,
+   "why": "Opened at this place in grey and yellow: no line visible. The two sides differ only in baked shadow of a few levels where two texture pieces meet."
+  },
+  {
+   "check": "integration",
+   "text": "of the paintable surface are flecks",
+   "why": "Not flecks: the thin machined edge lines round the turntable collar. Over the whole texture the share is under the limit of 0.4 %, the check samples a denser quarter. Calm in the yellow close-up."
+  },
+  {
+   "check": "lods",
+   "at": [
+    -0.08,
+    0.0,
+    2.346
+   ],
+   "r": 0.2,
+   "why": "The SDK allows 32 triangles per model at this level (seen from 97 m). Base, arm and head now connect and the outline is fitted; the rest is the limit itself."
+  },
+  {
+   "check": "sides",
+   "text": "of this side is one plain area",
+   "why": "The underside is the mount face: it lies on the grid when built. A plain disc saves texture for the visible sides."
+  },
+  {
+   "check": "measured",
+   "text": "buried faces, delete them",
+   "why": "Texels under other parts, all in the dark. They cost about 3 % of one texture and are not visible; the visible density is above the limit."
+  },
+  {
+   "check": "measured",
+   "text": "of the visible texels have a normal that points inwards",
+   "why": "0.1 to 0.3 % of the texels, single points in inner corners. Nothing shows in the close-ups in grey and yellow."
+  },
+  {
+   "check": "measured",
+   "text": "copies with texels of their own",
+   "why": "Copies that stand in different light keep their own texels on purpose. Sharing them printed foreign shadows on the plates, which the user reported."
+  },
+  {
+   "check": "integration",
+   "text": "fractured model breaks into 2 pieces",
+   "why": "Deliberate: the block breaks into base and moving half, which the breakable definition, build stages and the code that hides the parked arm and head all name. More pieces are a change of function, listed as a follow-up."
+  },
+  {
+   "check": "seams",
+   "at": [
+    1.372,
+    -0.492,
+    -0.756
+   ],
+   "r": 0.1,
+   "why": "Opened at this place in yellow at 1.2 and 1.6 m: no line on the plate. Only the thin dark contact line at the foot of the service pod shows, where pod and base meet."
+  },
+  {
+   "check": "surface",
+   "at": [
+    -0.966,
+    0.068,
+    3.94
+   ],
+   "r": 0.15,
+   "why": "Open gap between the gold mirror panels: the dark carrier behind them shows, as on a real segmented dish. Nothing bright or empty is visible."
+  },
+  {
+   "check": "surface",
+   "at": [
+    -0.459,
+    1.081,
+    3.723
+   ],
+   "r": 0.15,
+   "why": "Open gap between the gold mirror panels: the dark carrier behind them shows, as on a real segmented dish. Nothing bright or empty is visible."
+  },
+  {
+   "check": "shadow",
+   "at": [
+    -1.91,
+    -0.285,
+    -0.33
+   ],
+   "r": 0.1,
+   "why": "Opened close up in white and brightened: no shadow visible. A few levels of baked shade on the patches round the panel line, the screws and the vent, which mirrored copies share."
+  },
+  {
+   "check": "measured",
+   "text": "% of the surface is half metal",
+   "why": "The dark parts carry the exact values of the game's own PaintedMetalGrey (half metal .545), so that baked patches match the tiled plates beside them."
+  },
+  {
+   "check": "surface",
+   "at": [
+    0.893,
+    -0.275,
+    4.111
+   ],
+   "r": 0.15,
+   "why": "Open gap between the gold mirror panels: the dark carrier behind them shows, as on a real segmented dish. Nothing bright or empty is visible."
+  },
+  {
+   "check": "surface",
+   "at": [
+    0.116,
+    -0.829,
+    4.163
+   ],
+   "r": 0.15,
+   "why": "Open gap between the gold mirror panels: the dark carrier behind them shows, as on a real segmented dish. Nothing bright or empty is visible."
+  },
+  {
+   "check": "surface",
+   "at": [
+    -0.954,
+    -0.111,
+    3.988
+   ],
+   "r": 0.15,
+   "why": "Open gap between the gold mirror panels: the dark carrier behind them shows, as on a real segmented dish. Nothing bright or empty is visible."
+  },
+  {
+   "check": "surface",
+   "at": [
+    -0.581,
+    0.73,
+    3.753
+   ],
+   "r": 0.15,
+   "why": "Open gap between the gold mirror panels: the dark carrier behind them shows, as on a real segmented dish. Nothing bright or empty is visible."
+  },
+  {
+   "check": "shadow",
+   "at": [
+    -1.91,
+    0.292,
+    -0.504
+   ],
+   "r": 0.1,
+   "why": "Opened close up in white and brightened: no shadow visible. A few levels of baked shade round the panel line, which mirrored copies share."
+  }
+ ],
+ "moving": {
+  "asset": "RX",
+  "plugin": "../../../../HybridFinal5/SE2LaserPowerTransmission.dll",
+  "probe": [
+   "dotnet",
+   "run",
+   "--project",
+   "../../checks/MovingParts",
+   "--property:Game2Dir={game}",
+   "--",
+   "{game}",
+   "{plugin}",
+   "{content}",
+   "../LaserPowerEndpoints/Assets",
+   "{out}"
+  ],
+  "log": "%APPDATA%/SpaceEngineers2/LaserPowerTransmission",
+  "evidence": {
+   "marks": [
+    "impact mark on RX arm",
+    "impact mark on RX head"
+   ],
+   "hits": [
+    "projectile damage RX",
+    "explosion damage RX"
+   ],
+   "look": [
+    "damaged model shown on RX"
+   ]
+  }
+ }
+}

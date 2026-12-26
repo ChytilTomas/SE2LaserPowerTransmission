@@ -85,6 +85,8 @@
        Shipped next to the DLL as Mod\: a plugin loader that finds Mod\*.vrgproj passes it to the game with -projectPaths. -->
   <ItemGroup>
     <None Include="plugin-content/Mod/**" Link="Mod/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Sounds and settings are read from the plugin folder; a build from source needs them too. -->
+    <None Include="audio/*.wav;audio.json;beam.json;directional-power.json;wireless.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Game assemblies: referenced in place, never copied (Private=false). Add more as needed;

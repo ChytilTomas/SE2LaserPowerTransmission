@@ -18,9 +18,9 @@
           ],
           "box": {
             "size": [
-              3.18,
-              0.54,
-              0.17
+              0.3,
+              0.62,
+              1.1
             ]
           }
         },
@@ -33,9 +33,9 @@
           ],
           "box": {
             "size": [
-              0.32,
-              0.6,
-              2.8
+              0.57,
+              1,
+              1.1
             ]
           }
         },
@@ -48,10 +48,67 @@
           ],
           "box": {
             "size": [
-              0.32,
-              0.6,
-              2.8
+              0.45,
+              0.7,
+              1.2
             ]
+          }
+        },
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "box": {
+            "size": [
+              0.4,
+              0.7,
+              1.2
+            ]
+          }
+        },
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "box": {
+            "size": [
+              0.42,
+              0.7,
+              1.1
+            ]
+          }
+        },
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "box": {
+            "size": [
+              2.5,
+              1,
+              0.65
+            ]
+          }
+        },
+        {
+          "collisionSystems": [
+            "System_0"
+          ],
+          "collideWithSystems": [
+            "System_0"
+          ],
+          "cylinder": {
+            "height": 1.22,
+            "radius": 1.02
           }
         }
       ]
@@ -72,7 +129,11 @@
       "nodes": [
         0,
         1,
-        2
+        2,
+        3,
+        4,
+        5,
+        6
       ]
     }
   ],
@@ -89,9 +150,15 @@
         }
       },
       "translation": [
+        -1.315906,
         0,
+        -0.819079
+      ],
+      "rotation": [
         0,
-        2.49
+        -0.961502,
+        0,
+        -0.274798
       ]
     },
     {
@@ -106,9 +173,15 @@
         }
       },
       "translation": [
-        -1.51,
+        -1.667773,
         0,
-        1.1
+        0.24033
+      ],
+      "rotation": [
+        0,
+        -0.997441,
+        0,
+        0.071497
       ]
     },
     {
@@ -123,9 +196,101 @@
         }
       },
       "translation": [
-        1.51,
+        -1.07888,
         0,
-        1.1
+        1.215172
+      ],
+      "rotation": [
+        0,
+        -0.91212,
+        0,
+        0.409923
+      ]
+    },
+    {
+      "name": "Yoke_3",
+      "extensions": {
+        "MSFT_rigid_bodies": {
+          "rigidBody": {
+            "inverseMass": 1
+          },
+          "collider": 3,
+          "physicsMaterial": 0
+        }
+      },
+      "translation": [
+        1.000388,
+        0,
+        1.248689
+      ],
+      "rotation": [
+        0,
+        -0.432873,
+        0,
+        0.901455
+      ]
+    },
+    {
+      "name": "Yoke_4",
+      "extensions": {
+        "MSFT_rigid_bodies": {
+          "rigidBody": {
+            "inverseMass": 1
+          },
+          "collider": 4,
+          "physicsMaterial": 0
+        }
+      },
+      "translation": [
+        1.579881,
+        0,
+        0.30996
+      ],
+      "rotation": [
+        0,
+        -0.096714,
+        0,
+        0.995312
+      ]
+    },
+    {
+      "name": "Yoke_5",
+      "extensions": {
+        "MSFT_rigid_bodies": {
+          "rigidBody": {
+            "inverseMass": 1
+          },
+          "collider": 5,
+          "physicsMaterial": 0
+        }
+      },
+      "translation": [
+        0,
+        0,
+        1.725
+      ]
+    },
+    {
+      "name": "Yoke_6",
+      "extensions": {
+        "MSFT_rigid_bodies": {
+          "rigidBody": {
+            "inverseMass": 1
+          },
+          "collider": 6,
+          "physicsMaterial": 0
+        }
+      },
+      "translation": [
+        0,
+        0,
+        2.66
+      ],
+      "rotation": [
+        0.707107,
+        0,
+        0,
+        0.707107
       ]
     }
   ]

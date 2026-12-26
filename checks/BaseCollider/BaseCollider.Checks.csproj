@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The engine's own test mode; without it the physics engine does not start alone. -->
+    <RuntimeHostConfigurationOption Include="Keen.VRage.Library.UsePerExecutionContextSingletons" Value="true" />
+    <RuntimeHostConfigurationOption Include="Keen.VRage.Library.DefaultMetadataContextAssemblies" Value="VRage.Core.Game;VRage.Physics" />
+    <Reference Include="$(Game2Dir)/Game2.Simulation.dll;$(Game2Dir)/VRage.Core.dll;$(Game2Dir)/VRage.Core.Game.dll;$(Game2Dir)/VRage.DCS.dll;$(Game2Dir)/VRage.Library.dll;$(Game2Dir)/VRage.Physics.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

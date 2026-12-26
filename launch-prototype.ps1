@@ -2,7 +2,8 @@
 # Default: the directional funded link (primary prototype) from bin\DirectionalPowerPrototype, started directly so
 # Steam's stored launch options are not appended. -ConveyorLink launches the old conveyor-link prototype from
 # bin\WirelessOnePlate through Steam. -DirectionalPower is accepted and is the default.
-param([switch]$EmptyWorld, [switch]$DirectionalPower, [switch]$ConveyorLink)
+param([switch]$EmptyWorld, [switch]$DirectionalPower, [switch]$ConveyorLink,
+      [string]$DeployDir)   # an isolated deployment made with deploy-prototype.ps1 -DeployDir; the default is unchanged
 $ErrorActionPreference = 'Stop'
 $DirectionalPower = -not $ConveyorLink
 $repo = $PSScriptRoot
@@ -15,7 +16,7 @@ $gameRoot = Split-Path $game2 -Parent
 $steamRoot = Split-Path (Split-Path (Split-Path $gameRoot -Parent) -Parent)
 $steam = Join-Path $steamRoot 'steam.exe'
 $vanilla = Join-Path $gameRoot 'GameData\Vanilla\Vanilla.vrgproj'
-$deploy = Join-Path $repo $(if ($DirectionalPower) { 'bin\DirectionalPowerPrototype' } else { 'bin\WirelessOnePlate' })
+$deploy = if ($DeployDir) { (Resolve-Path -LiteralPath $DeployDir).Path } else { Join-Path $repo $(if ($DirectionalPower) { 'bin\DirectionalPowerPrototype' } else { 'bin\WirelessOnePlate' }) }
 $plugin = Join-Path $deploy 'SE2LaserPowerTransmission.dll'
 $mod = Join-Path $deploy 'Mod\LaserPowerEndpoints.vrgproj'
 if (Get-Process SpaceEngineers2 -ErrorAction SilentlyContinue) { throw 'Space Engineers 2 is already running.' }

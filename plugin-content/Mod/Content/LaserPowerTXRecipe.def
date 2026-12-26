@@ -1,8 +1,8 @@
 {
   "$Bundles": {
-    "Game2": "4.1.1.90",
+    "Game2": "4.1.1.97",
     "System.Runtime": "1.0.0.0",
-    "VRage": "4.1.1.90"
+    "VRage": "4.1.1.97"
   },
   "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.CubeBlocks.CubeBlockRecipeDefinitionObjectBuilder",
   "$Value": {
@@ -30,17 +30,24 @@
         }
       },
       {
-        "Key": "bde9f6c4-b7a8-5b77-8f58-2ad1d68064fc",
-        "Value": {
-          "Item": "828c2c1e-25e0-44c7-870a-a20810725726",
-          "Amount": 1
-        }
-      },
-      {
         "Key": "d570acf6-7279-5694-8da8-4fb7533086dc",
         "Value": {
           "Item": "8d182ce6-7806-49bd-ac72-827bb697d24a",
           "Amount": 1
+        }
+      },
+      {
+        "Key": "de8ebb54-1e1e-5dcb-be53-98a05f305b3c",
+        "Value": {
+          "Item": "f882a509-434f-4d05-ad2d-41491f6591b5",
+          "Amount": 2
+        }
+      },
+      {
+        "Key": "5bd6d063-c991-571f-bfe1-ffe39b1b7a15",
+        "Value": {
+          "Item": "8d847ff1-7dae-473e-8234-83170492af3f",
+          "Amount": 2
         }
       }
     ],

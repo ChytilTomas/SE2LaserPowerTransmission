@@ -1,6 +1,6 @@
-# Release candidate: Release build of the directional plugin (fault injection compiled out) + SDK-exported mod,
+# Release candidate: Release build of the directional plugin (fault injection compiled out) with the exported mod of plugin-content\Mod,
 # staged in dist\LaserPowerTransmission-v<Version>\ and zipped. Never touches bin\ deployments or any world; does not launch SE2.
-param([string]$Version = '1.0.0')
+param([string]$Version = '1.1.0')
 $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
 $name = 'SE2LaserPowerTransmission'
@@ -15,8 +15,8 @@ New-Item -ItemType Directory -Force $build, $out | Out-Null
 
 dotnet build $repo -c Release --nologo -v q -p:DirectionalPowerPrototype=true -p:ReleaseCandidate=true "-p:Game2Dir=$game2" -o $build
 if ($LASTEXITCODE -ne 0) { throw 'Release build failed.' }
-& (Join-Path $repo 'deploy-prototype.ps1') -DeployDir $out -BuildDir $build
-if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { throw 'Mod export failed.' }
+# The build output is complete (DLL, Mod, sounds, settings), the same files a plugin loader gets. No export here: refresh plugin-content\Mod first.
+Copy-Item (Join-Path $build '*') $out -Recurse
 
 # Release configuration: no fault-injection switch, no extra files.
 $cfgPath = Join-Path $out 'directional-power.json'
@@ -33,7 +33,9 @@ Set-Content (Join-Path $out 'built-for.txt') (Get-Item (Join-Path $game2 'Game2.
 # Verify: required files, no diagnostics strings in the plugin, no leftovers.
 $required = "$name.dll", '0Harmony.dll', '0Harmony-LICENSE.txt', 'directional-power.json', 'audio.json', 'beam.json', 'wireless.json',
     'launch.cmd', 'launch.ps1', 'find-game.ps1', 'README.md', 'built-for.txt', 'Mod\LaserPowerEndpoints.vrgproj',
-    'Mod\Content\contentcache.vrb', 'Mod\Content\definitionsets.vrb'
+    'Mod\Content\contentcache.vrb', 'Mod\Content\definitionsets.vrb',
+    'TX_Loop.wav', 'TX_Start.wav', 'TX_Stop.wav', 'TX_Blocked.wav', 'TX_Aim_Start.wav', 'TX_Aim_Loop.wav', 'TX_Aim_Stop.wav',
+    'RX_Loop.wav', 'RX_Start.wav', 'RX_Stop.wav', 'RX_Aim_Start.wav', 'RX_Aim_Loop.wav', 'RX_Aim_Stop.wav'
 foreach ($r in $required) { if (-not (Test-Path -LiteralPath (Join-Path $out $r))) { throw "Package is missing $r" } }
 foreach ($role in 'TX', 'RX') { if (-not (Test-Path (Join-Path $out "Mod\Content\$role\LaserPower$role.vrm"))) { throw "Package is missing the $role model" } }
 $dll = [IO.File]::ReadAllBytes((Join-Path $out "$name.dll"))

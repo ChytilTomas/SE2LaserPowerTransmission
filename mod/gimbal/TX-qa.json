@@ -1,0 +1,317 @@
+{
+ "name": "TX",
+ "definition": "../LaserPowerEndpoints/Assets/TX/LaserPowerTX_BlockModelDefinition.partialdef",
+ "models": [
+  {
+   "model": "../LaserPowerEndpoints/Assets/TX/LaserPowerTX.model",
+   "collision": "../LaserPowerEndpoints/Assets/TX/LaserPowerTX_collision.gltf"
+  },
+  {
+   "model": "../LaserPowerEndpoints/Assets/TX/LaserPowerTX_Yoke.model",
+   "parent": 0,
+   "at": [
+    0,
+    0,
+    2.7
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "range": [
+    0,
+    330,
+    30
+   ],
+   "collision": "../LaserPowerEndpoints/Assets/TX/LaserPowerTX_Yoke_collision.gltf",
+   "pieces": "_Arm$"
+  },
+  {
+   "model": "../LaserPowerEndpoints/Assets/TX/LaserPowerTX_Optics.model",
+   "parent": 1,
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "range": [
+    -90,
+    30,
+    10
+   ],
+   "rest": 0,
+   "collision": "../LaserPowerEndpoints/Assets/TX/LaserPowerTX_Optics_collision.gltf",
+   "pieces": "_Head$"
+  }
+ ],
+ "moved_by_code": true,
+ "accept": [
+  {
+   "check": "floating",
+   "at": [
+    -0.59,
+    -2.1,
+    2.658
+   ],
+   "r": 0.12,
+   "why": "Light slit of the lens ring: the ring stands 8 mm off on purpose, its joining tube is out of sight and was deleted as hidden."
+  },
+  {
+   "check": "floating",
+   "at": [
+    -0.357,
+    -2.05,
+    2.409
+   ],
+   "r": 0.12,
+   "why": "Light slit of the lens ring: the ring stands off on purpose, its joining tube is out of sight and was deleted as hidden."
+  },
+  {
+   "check": "floating",
+   "at": [
+    -0.628,
+    -2.092,
+    2.7
+   ],
+   "r": 0.12,
+   "why": "Light slit of the lens ring: the ring stands off on purpose, its joining tube is out of sight and was deleted as hidden."
+  },
+  {
+   "check": "shadow",
+   "at": [
+    0.054,
+    -1.993,
+    2.407
+   ],
+   "r": 0.2,
+   "why": "Inside of the dark lens tube behind the glass, baked dark on purpose so that the lens has depth."
+  },
+  {
+   "check": "shadow",
+   "at": [
+    -0.135,
+    -1.994,
+    2.742
+   ],
+   "r": 0.2,
+   "why": "Inside of the dark lens tube behind the glass, baked dark on purpose so that the lens has depth."
+  },
+  {
+   "check": "seams",
+   "at": [
+    -1.291,
+    -0.346,
+    -1.099
+   ],
+   "r": 0.1,
+   "why": "Opened at this place in grey and yellow: no line visible. The two sides differ only in baked shadow of a few levels where two texture pieces meet."
+  },
+  {
+   "check": "seams",
+   "at": [
+    -2.224,
+    -0.771,
+    -2.399
+   ],
+   "r": 0.1,
+   "why": "Opened at this place in grey and yellow: no line visible. The two sides differ only in baked shadow of a few levels where two texture pieces meet."
+  },
+  {
+   "check": "seams",
+   "at": [
+    -2.099,
+    1.019,
+    -2.399
+   ],
+   "r": 0.1,
+   "why": "Opened at this place in grey and yellow: no line visible. The two sides differ only in baked shadow of a few levels where two texture pieces meet."
+  },
+  {
+   "check": "seams",
+   "at": [
+    -1.765,
+    -0.692,
+    -2.015
+   ],
+   "r": 0.1,
+   "why": "Opened at this place in grey and yellow: no line visible. The two sides differ only in baked shadow of a few levels where two texture pieces meet."
+  },
+  {
+   "check": "lods",
+   "at": [
+    0.016,
+    0.0,
+    0.76
+   ],
+   "r": 0.2,
+   "why": "The SDK allows 32 triangles per model at this level (seen from 97 m). Base, arm and head now connect and the outline is fitted; the rest is the limit itself."
+  },
+  {
+   "check": "sides",
+   "text": "of this side is one plain area",
+   "why": "The underside is the mount face: it lies on the grid when built. A plain disc saves texture for the visible sides."
+  },
+  {
+   "check": "measured",
+   "text": "buried faces, delete them",
+   "why": "Texels under other parts, all in the dark. They cost about 3 % of one texture and are not visible; the visible density is above the limit."
+  },
+  {
+   "check": "measured",
+   "text": "of the visible texels have a normal that points inwards",
+   "why": "0.1 to 0.3 % of the texels, single points in inner corners. Nothing shows in the close-ups in grey and yellow."
+  },
+  {
+   "check": "measured",
+   "text": "% of the atlas used",
+   "why": "Round shells and rings leave gaps when packed. Visible density is 474 to 509 px/m, above the limit of 450, so more packing brings nothing visible."
+  },
+  {
+   "check": "integration",
+   "text": "fractured model breaks into 2 pieces",
+   "why": "Deliberate: the block breaks into base and moving half, which the breakable definition, build stages and the code that hides the parked arm and head all name. More pieces are a change of function, listed as a follow-up."
+  },
+  {
+   "check": "shadow",
+   "at": [
+    0.255,
+    -1.994,
+    2.555
+   ],
+   "r": 0.1,
+   "why": "Inside of the dark lens tube behind the glass, baked dark on purpose so that the lens has depth."
+  },
+  {
+   "check": "seams",
+   "at": [
+    -0.478,
+    0.688,
+    1.981
+   ],
+   "r": 0.1,
+   "why": "The game's paint relief changes its direction on the round shell. Opened close up and brightened: no line visible."
+  },
+  {
+   "check": "seams",
+   "at": [
+    0.478,
+    0.688,
+    1.981
+   ],
+   "r": 0.1,
+   "why": "The game's paint relief changes its direction on the round shell. Opened close up and brightened: no line visible."
+  },
+  {
+   "check": "shadow",
+   "at": [
+    -2.14,
+    0.287,
+    -1.919
+   ],
+   "r": 0.1,
+   "why": "Opened close up in white and brightened: no shadow visible. A few levels of baked shade on the patches round the panel line, the screws and the vent, which mirrored copies share."
+  },
+  {
+   "check": "shadow",
+   "at": [
+    -2.14,
+    -0.218,
+    -1.444
+   ],
+   "r": 0.1,
+   "why": "Opened close up in white and brightened: no shadow visible. A few levels of baked shade on the patches round the panel line, the screws and the vent, which mirrored copies share."
+  },
+  {
+   "check": "shadow",
+   "at": [
+    1.729,
+    0.5,
+    -1.527
+   ],
+   "r": 0.1,
+   "why": "Opened close up in white and brightened: no shadow visible. A few levels of baked shade on the patches round the panel line, the screws and the vent, which mirrored copies share."
+  },
+  {
+   "check": "shadow",
+   "at": [
+    -2.14,
+    0.252,
+    -1.444
+   ],
+   "r": 0.1,
+   "why": "Opened close up in white and brightened: no shadow visible. A few levels of baked shade on the patches round the panel line, the screws and the vent, which mirrored copies share."
+  },
+  {
+   "check": "shadow",
+   "at": [
+    -2.14,
+    -0.243,
+    -1.996
+   ],
+   "r": 0.1,
+   "why": "Opened close up in white and brightened: no shadow visible. A few levels of baked shade on the patches round the panel line, the screws and the vent, which mirrored copies share."
+  },
+  {
+   "check": "shadow",
+   "at": [
+    -1.814,
+    -0.5,
+    -1.799
+   ],
+   "r": 0.1,
+   "why": "Opened close up in white and brightened: no shadow visible. A few levels of baked shade on the patches round the panel line, the screws and the vent, which mirrored copies share."
+  },
+  {
+   "check": "shadow",
+   "at": [
+    -0.311,
+    -1.981,
+    2.861
+   ],
+   "r": 0.1,
+   "why": "Inside of the dark lens tube behind the glass, baked dark on purpose so that the lens has depth."
+  },
+  {
+   "check": "measured",
+   "text": "% of the surface is half metal",
+   "why": "The dark parts carry the exact values of the game's own PaintedMetalGrey (half metal .545), so that baked patches match the tiled plates beside them."
+  }
+ ],
+ "moving": {
+  "asset": "TX",
+  "plugin": "../../../../HybridFinal5/SE2LaserPowerTransmission.dll",
+  "probe": [
+   "dotnet",
+   "run",
+   "--project",
+   "../../checks/MovingParts",
+   "--property:Game2Dir={game}",
+   "--",
+   "{game}",
+   "{plugin}",
+   "{content}",
+   "../LaserPowerEndpoints/Assets",
+   "{out}"
+  ],
+  "log": "%APPDATA%/SpaceEngineers2/LaserPowerTransmission",
+  "evidence": {
+   "marks": [
+    "impact mark on TX arm",
+    "impact mark on TX head"
+   ],
+   "hits": [
+    "projectile damage TX",
+    "explosion damage TX"
+   ],
+   "look": [
+    "damaged model shown on TX"
+   ]
+  }
+ }
+}

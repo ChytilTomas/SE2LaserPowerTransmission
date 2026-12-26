@@ -1,0 +1,6 @@
+wav/
+mp3/
+*.html
+__pycache__/
+look*.png
+!page.html
