@@ -1,5 +1,9 @@
 # Laser Power Transmission - a Space Engineers 2 prototype
 
+<p align="center">
+  <img src="docs/images/main.webp" width="1000" alt="Laser Power Transmission: the transmitter beams power into the receiver's gold dish, both standing on light armour blocks in front of a starfield">
+</p>
+
 A community **prototype** for **Space Engineers 2** (technically a plugin plus block content): directional wireless power with a **Laser Transmitter (TX)** and a **Laser Receiver (RX)** block that
 move electrical power between two separate static grids over 3 m to 50 km, as long as the two dishes can see each other.
 
@@ -210,7 +214,7 @@ prototype code patches the game with Harmony. Not tested together with other pro
 ## About the images
 
 All pictures and animations are offline renders of the exported game models with their final textures, painted in the game's white. They were not recorded in the game, and the game's light looks
-different. The beam is drawn by a copy of the plugin's beam code. The older versions come from this project's history. The scripts are in `tools/release-media`; they also need two of the
+different. The beam is drawn by a copy of the plugin's beam code. The first picture shows both blocks on the game's light armour in front of the game's starfield. The older versions come from this project's history. The scripts of the other pictures are in `tools/release-media`; they also need two of the
 author's own tools that are not in this repository, a model renderer and a preview of the beam.
 
 ## Building from source
